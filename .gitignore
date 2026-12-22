@@ -17,3 +17,4 @@ test-results/
 !/resources/presets/platform/empty/
 /*.zip
 /resources/changelog/local.md
+/dist/

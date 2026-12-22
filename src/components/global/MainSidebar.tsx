@@ -3,6 +3,7 @@
 import { BrandMark } from './BrandMark';
 
 import { useEffect, useState } from 'react';
+import {AgentStatus} from './AgentStatus';
 import { APP_VERSION, APP_VERSION_COMPACT } from '../../lib/appVersion';
 import type { EditorColorMode } from '../../lib/editorWorkspace';
 import type { ViewKey } from '../../hooks/useEditorController';
@@ -103,6 +104,7 @@ export function MainSidebar({ root, view, mediaOperation, collapsed, colorMode, 
       </nav>
 
       <footer className="sidebar-footer">
+        <AgentStatus />
         <div className="mode-picker md:mb-2">
           <IconPopover label={t('displayMode.current', { mode: t('displayMode.' + selectedMode.id) })} icon={selectedMode.id === 'dark' ? 'moon' : selectedMode.id === 'light' ? 'sun' : 'monitor'} open={openPreference === 'mode'} triggerVariant="preference" triggerChildren={<><span className="mode-copy">{t('displayMode.' + selectedMode.id)}</span><Icon name="chevron" /></>} onToggle={() => togglePreference('mode')} onClose={closePreference}>
             {COLOR_MODES.map(mode => <button key={mode.id} type="button" role="menuitemradio" aria-checked={colorMode === mode.id} className={preferenceOption} onClick={() => { onSetColorMode(mode.id); closePreference(); }}><span className="grid size-4 shrink-0 place-items-center [&_svg]:size-4"><Icon name={mode.icon} /></span><span>{t('displayMode.' + mode.id)}</span></button>)}

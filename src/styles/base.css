@@ -25,8 +25,21 @@
     @apply font-semibold;
   }
 
-  button {
+  button:where(:enabled:not([aria-disabled=true])) {
     @apply cursor-pointer;
+  }
+
+  button:disabled, [aria-disabled=true] {
+    @apply cursor-not-allowed;
+  }
+
+  [data-disabled-reason="agent"] {
+    @apply cursor-not-allowed;
+  }
+
+  /* Keep the wrapper as the hit target for disabled native controls. */
+  [aria-disabled=true] > button:disabled {
+    @apply pointer-events-none;
   }
 
   button:focus-visible,

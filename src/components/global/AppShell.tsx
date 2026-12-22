@@ -2,7 +2,8 @@
 
 import { formatProductMessage, productLabel, productReference } from "../../lib/i18n/productMessages";
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { AgentPhaseContext, watchAgentSourceEdits } from '../../hooks/useAgentAccess';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useEditorControllerContext } from './AppProviders';
 import { useToast } from './Toast';
 import { OperationFeedback } from './OperationFeedback';
@@ -29,6 +30,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const format = useFormatSnapshot();
   const controller = useEditorControllerContext();
   const notify = useToast();
+  const { phase, generation } = controller.agent;
+  const feedbackKey = 'agent-block:' + controller.contentLibraryRootSession + ':' + generation + ':' + phase;
+  useEffect(() => () => { notify({key:feedbackKey,dismiss:true}); }, [feedbackKey,notify]);
+  const notifyAgentBlock = useCallback(() => {
+    const messageKey = phase === 'active' ? 'agent.wait' : 'agent.'+phase;
+    const detail = window.matchMedia('(width < 48rem)').matches ? 'agent.takeMobile' : 'agent.takeHint';
+    notify({key:feedbackKey, label:t('messages:'+messageKey),summary:productReference(messageKey),
+      details:phase==='active'?productReference(detail):undefined, tone:'info',deduplicate:true,lifetime:{mode:'auto',durationMs:10000}});
+  }, [feedbackKey, notify, phase, t]);
+  const { sourceTextareaRef, agentReadOnly, currentArticleIsArchived } = controller;
+  useLayoutEffect(() => {
+    if (agentReadOnly && !currentArticleIsArchived) return watchAgentSourceEdits(sourceTextareaRef, notifyAgentBlock);
+  }, [sourceTextareaRef, agentReadOnly, currentArticleIsArchived, notifyAgentBlock]);
+  const explainBlock = (event: React.MouseEvent | React.KeyboardEvent) => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-disabled-reason="agent"]')) return;
+    if ('key' in event && !['Enter',' '].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!agentReadOnly || ('repeat' in event && event.repeat)) return;
+    notifyAgentBlock();
+  };
   useEffect(() => { if (!format.loading && !format.error) notify({ key: 'format-problem', dismiss: true }); }, [format.loading, format.error, notify]);
   const statusEvent = useRef(0), lastStatus = useRef(controller.status);
   if (lastStatus.current !== controller.status) { lastStatus.current = controller.status; statusEvent.current++; }
@@ -69,7 +91,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <main className="app-shell">
+    <AgentPhaseContext.Provider value={controller.agent.phase}><main className="app-shell" onClickCapture={explainBlock} onKeyDownCapture={explainBlock}>
+      <span className="sr-only" id="agent-disabled-description">{controller.agentReadOnly ? t(phase==='active'?'messages:agent.wait':'shell:agent.'+phase) : null}</span>
       <div className="shell-frame">
         <MainSidebar
           view={controller.view}
@@ -123,7 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="workspace-main" hidden={historyViewOpen}>{children}</div>
           {historyViewOpen && historyRoot && historyArticle.month && historyArticle.folder ? (
-            <ArticleHistoryView
+            <ArticleHistoryView agentBlocked={controller.agentReadOnly}
               articleTitle={controller.currentTitle}
               currentSource={historyArticle.source}
               currentTheme={historyArticle.theme}
@@ -174,6 +197,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       }} prepareVisual={controller.prepareVisualExport} onExported={(fileName, mediaFiles) => controller.setStatus({ ...productLabel("appShell.exported", { "fileName": fileName, "value": (mediaFiles === undefined ? '' : productReference("appShell.includedMediaFiles", { "mediaFiles": mediaFiles })) }), tone: 'success' })} onClose={() => setExportSnapshot(null)} /> : null}
       {changelogOpen ? <ChangelogDialog onClose={() => setChangelogOpen(false)} /> : null}
       <AppDialogs />
-    </main>
+    </main></AgentPhaseContext.Provider>
   );
 }

@@ -1,4 +1,14 @@
 {
+  "agent": {
+    "wait": "An agent is editing. Please wait.",
+    "takeHint": "Select “Agent editing” in the lower-left corner, then choose “Take back editing”.",
+    "takeMobile": "Select “Agent editing” in navigation, then choose “Take back editing”.",
+    "draining": "Handing over to the agent…",
+    "reconnecting": "Writes paused during reload.",
+    "returning": "Syncing changes…",
+    "review": "Check the library connection and the write result first.",
+    "blocked": "This action is paused while the agent edits."
+  },
   "runtime": {
     "formatChanged": "Library format configuration changed. The previous task was cancelled.",
     "inspectionBrowserRequired": "Layout validation requires a browser.",

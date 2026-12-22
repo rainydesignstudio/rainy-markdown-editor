@@ -22,7 +22,7 @@ const variants = {
 
 /** Shared compact action: fixed square, existing button theme and tooltip behavior. */
 export function IconButton({ icon, label, tooltip = label, tone = 'default', variant = 'surface', className = '', children, menuLabel, shortcut, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  icon: IconGraphic; label?: string; tooltip?: ReactNode; menuLabel?: ReactNode; shortcut?: string; tone?: 'default' | 'danger'; variant?: keyof typeof variants; as?: 'button' | 'summary';
+  disabledReason?: 'agent'; icon: IconGraphic; label?: string; tooltip?: ReactNode; menuLabel?: ReactNode; shortcut?: string; tone?: 'default' | 'danger'; variant?: keyof typeof variants; as?: 'button' | 'summary';
 }) {
   const menu = useContext(ActionMenuContext);
   const graphic = typeof icon === 'string' ? <ContentIcon name={icon} /> : icon;

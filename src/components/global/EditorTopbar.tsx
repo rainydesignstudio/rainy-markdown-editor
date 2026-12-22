@@ -1,5 +1,6 @@
 'use client';
 
+import { useBlocked } from '../../hooks/useAgentAccess';
 import { ButtonBar } from './ButtonBar';
 import { IconButton } from './IconButton';
 import { ContentIcon } from './ContentIcon';
@@ -73,6 +74,7 @@ export function EditorTopbar({
   const exportCapabilities = Object.values(EXPORT_CAPABILITIES).map(key => capabilities.get(key));
   const canExport = exportCapabilities.some(state => state.enabled);
   const exportReason = canExport ? undefined : exportCapabilities[0].reason;
+  const agentBlocked = useBlocked();
   const disabled = mediaOperation !== null || historyBusy || currentArticleIsArchived;
   const isEditor = view === 'articles' && articleMode === 'editor';
 
@@ -93,7 +95,7 @@ export function EditorTopbar({
             </button>
             {currentArticleIsArchived ? (
               <div className="flex min-w-0 items-center gap-2"><h1 className="font-heading truncate text-base font-semibold text-primary">{currentTitle}</h1><span className="shrink-0 rounded-md border border-line bg-rail px-2 py-0.5 text-xs font-semibold text-faint">{t('articles:readOnly')}</span></div>
-            ) : <EditableArticleTitle value={currentTitle} onChange={onChangeTitle} disabled={!directory || disabled || !metadataWritable} />}
+            ) : <EditableArticleTitle value={currentTitle} onChange={onChangeTitle} disabledReason={agentBlocked?'agent':undefined} disabled={!directory || disabled || !metadataWritable} />}
           </div>
         ) : (
           <div className="toolbar-title">
@@ -111,9 +113,9 @@ export function EditorTopbar({
             <IconButton variant="toolbar" icon="templateAdd" type="button" aria-label={t('editor:toolbar.createTemplate')} tooltip={t('editor:toolbar.template')} disabled={!directory || mediaOperation !== null || historyBusy} onClick={onCreateTemplate}><span className="toolbar-action-copy">{t('editor:toolbar.templateShort')}</span></IconButton>
             <span className="inline-flex" title={exportReason} tabIndex={!canExport ? 0 : undefined} aria-label={exportReason}><IconButton variant="toolbar" icon="download" type="button" aria-label={t('editor:toolbar.export')} tooltip={t('editor:toolbar.export')} disabled={!directory || mediaOperation !== null || historyBusy || !canExport} onClick={() => { if (canExport) onExport(); }}><span className="toolbar-action-copy">{t('common:actions.export')}</span></IconButton></span>
             <span className="toolbar-divider" aria-hidden="true" />
-            <IconButton variant="toolbar" icon="reset" type="button" aria-label={t('editor:toolbar.updateStyles')} tooltip={isCompiling ? t('editor:toolbar.generating') : t('editor:toolbar.updateStyles')} disabled={disabled || isCompiling || !directory} onClick={onCompile}><span className="toolbar-action-copy">{isCompiling ? t('editor:toolbar.generatingShort') : t('editor:toolbar.updateStyles')}</span></IconButton>
+            <IconButton variant="toolbar" icon="reset" type="button" aria-label={t('editor:toolbar.updateStyles')} tooltip={isCompiling ? t('editor:toolbar.generating') : t('editor:toolbar.updateStyles')} disabledReason={agentBlocked ? 'agent' : undefined} disabled={disabled || isCompiling || !directory} onClick={onCompile}><span className="toolbar-action-copy">{isCompiling ? t('editor:toolbar.generatingShort') : t('editor:toolbar.updateStyles')}</span></IconButton>
             <IconButton variant="toolbar" icon="inspectDocument" type="button" aria-label={t('editor:toolbar.check')} tooltip={t('editor:toolbar.check')} disabled={!directory || mediaOperation !== null || historyBusy || isCompiling || !article.themeValid} onClick={onCheckFormat}><span className="toolbar-action-copy">{t('editor:toolbar.check')}</span></IconButton>
-            <IconButton variant="toolbarPrimary" icon="save" type="button" aria-label={t('editor:toolbar.save')} tooltip={t('editor:toolbar.save')} disabled={!article.dirty || !directory || disabled} onClick={onSave}><span className="toolbar-action-copy">{t('common:actions.save')}</span></IconButton>
+            <IconButton variant="toolbarPrimary" icon="save" type="button" aria-label={t('editor:toolbar.save')} tooltip={t('editor:toolbar.save')} disabledReason={agentBlocked ? 'agent' : undefined} disabled={!article.dirty || !directory || disabled} onClick={onSave}><span className="toolbar-action-copy">{t('common:actions.save')}</span></IconButton>
             <span className="inline-flex" title={copyCapability.reason} tabIndex={!copyCapability.enabled ? 0 : undefined} aria-label={copyCapability.reason}><IconButton variant="toolbar" icon="copy" type="button" aria-label={t('editor:toolbar.copy')} tooltip={t('editor:toolbar.copy')} disabled={!isReadyToCopy || isCompiling || disabled || !copyCapability.enabled} onClick={() => { if (copyCapability.enabled) onCopy(); }}><span className="toolbar-action-copy">{t('common:actions.copy')}</span></IconButton></span>
           </>
         ) : null}

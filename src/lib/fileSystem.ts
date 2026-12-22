@@ -1,3 +1,5 @@
+import { articleCommit } from '../core/articles';
+import { inspectSettings } from './settingsFile';
 import { ProductError, productCause, productMessage, productReference, productText, localizeFilePickerError } from "./i18n/productMessages";
 import { DEFAULT_PLATFORM_PRESET_ID, getPublicPlatformPreset } from './article-format/library';
 import { readRenderRecord, renderRecordMatches, writeRenderRecord, type RenderRecord } from './article-format/renderRecords';
@@ -30,13 +32,13 @@ function assertMonthKey(value: string): string {
   return value;
 }
 
-async function ensurePermission(handle: DirectoryHandle, request = true): Promise<void> {
+async function ensurePermission(handle: DirectoryHandle, request = true, mode: 'read'|'readwrite' = 'readwrite'): Promise<void> {
   const candidate = handle as DirectoryHandle & {
     queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState>;
     requestPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState>;
   };
   if (!candidate.queryPermission) return;
-  const descriptor = { mode: 'readwrite' as const };
+  const descriptor = { mode };
   let permission = await candidate.queryPermission(descriptor);
   if (request && permission !== 'granted' && candidate.requestPermission) permission = await candidate.requestPermission(descriptor);
   if (permission !== 'granted') throw new ProductError("fileSystem.theLibraryLacksReadWritePermissionAuthorizeItAgainBeforeSaving");
@@ -60,8 +62,10 @@ async function writeText(parent: FileSystemDirectoryHandle, name: string, conten
   const writable = await file.createWritable();
   try {
     await writable.write(content);
-  } finally {
     await writable.close();
+  } catch (error) {
+    try { await writable.abort(); } catch { /* preserve the original error */ }
+    throw error;
   }
 }
 
@@ -362,7 +366,7 @@ async function readStoredArticle(month: string, folder: string, articleDirectory
     };
   }
   const themeResult = await readTheme(articleDirectory, parse.metadata);
-  return withThemeDiagnostics(
+  const loaded = withThemeDiagnostics(
     {
       id: `${month}/${folder}`,
       folder,
@@ -374,6 +378,8 @@ async function readStoredArticle(month: string, folder: string, articleDirectory
     },
     themeResult,
   );
+  locations.set(loaded, articleDirectory);
+  return loaded;
 }
 
 async function listMonthDirectories(articlesDirectory: FileSystemDirectoryHandle): Promise<string[]> {
@@ -409,7 +415,7 @@ export function articleSummary(article: StoredArticle): ArticleSummary {
 }
 
 export async function readStoredArticleById(root: DirectoryHandle, month: string, folder: string): Promise<StoredArticle> {
-  const directory = await getStoredArticleDirectory(root, month, folder);
+  const directory = await getStoredArticleDirectory(root, month, folder, { readOnly: true });
   const article = await readStoredArticle(month, folder, directory);
   try {
     article.renderRecord = await readRenderRecord(directory);
@@ -422,7 +428,7 @@ export async function readStoredArticleById(root: DirectoryHandle, month: string
 }
 
 export async function listArticleSummaries(root: DirectoryHandle): Promise<{ articles: ArticleSummary[]; issues: ArticleIndexIssue[]; months: string[] }> {
-  await ensurePermission(root);
+  await ensurePermission(root, true, 'read');
   const articlesDirectory = await root.getDirectoryHandle('articles');
   const articles: ArticleSummary[] = [];
   const issues: ArticleIndexIssue[] = [];
@@ -458,6 +464,10 @@ export async function listArticleSummaries(root: DirectoryHandle): Promise<{ art
 }
 
 export async function rebuildArticleIndexes(root: DirectoryHandle, months: string[], signal?: AbortSignal): Promise<void> {
+  return articleCommit(root, () => commitRebuildArticleIndexes(root, months, signal));
+}
+
+async function commitRebuildArticleIndexes(root: DirectoryHandle, months: string[], signal?: AbortSignal): Promise<void> {
   await ensurePermission(root);
   const articlesDirectory = await root.getDirectoryHandle('articles');
   for (const month of [...new Set(months)]) {
@@ -466,7 +476,9 @@ export async function rebuildArticleIndexes(root: DirectoryHandle, months: strin
     const directory = await articlesDirectory.getDirectoryHandle(month);
     const rebuilt = await rebuildMonthIndex(directory, signal);
     signal?.throwIfAborted();
-    await writeText(directory, 'index.json', JSON.stringify(rebuilt, null, 2));
+    const text = JSON.stringify(rebuilt, null, 2);
+    await writeText(directory, 'index.json', text);
+    if (await (await (await directory.getFileHandle('index.json')).getFile()).text() !== text) throw new ProductError('articleFolder.changed');
   }
 }
 
@@ -481,9 +493,9 @@ export async function getStoredArticleDirectory(
   root: DirectoryHandle,
   month: string,
   folder: string,
-  options: { requestPermission?: boolean } = {},
+  options: { requestPermission?: boolean; readOnly?: boolean } = {},
 ): Promise<DirectoryHandle> {
-  await ensurePermission(root, options.requestPermission !== false);
+  await ensurePermission(root, options.requestPermission !== false, options.readOnly ? 'read':'readwrite');
   assertStoredTarget(month, folder);
   const articlesDirectory = await root.getDirectoryHandle('articles');
   const monthDirectory = await articlesDirectory.getDirectoryHandle(month);
@@ -566,6 +578,18 @@ export type CopyStoredArticleResult = {
 };
 
 export async function copyStoredArticle(
+  root: DirectoryHandle,
+  month: string,
+  folder: string,
+  title: string,
+  targetMonth = month,
+  applyTheme?: ThemeConfig,
+  options: { sourceOverride?: string; themeOverride?: ThemeConfig } = {},
+): Promise<CopyStoredArticleResult> {
+  return articleCommit(root, () => commitCopy(root, month, folder, title, targetMonth, applyTheme, options));
+}
+
+async function commitCopy(
   root: DirectoryHandle,
   month: string,
   folder: string,
@@ -661,6 +685,10 @@ export async function copyStoredArticle(
 export type DeleteStoredArticleResult = { indexUpdated: boolean; indexError?: string };
 
 export async function deleteStoredArticle(root: DirectoryHandle, month: string, folder: string): Promise<DeleteStoredArticleResult> {
+  return articleCommit(root, () => commitDeleteStoredArticle(root, month, folder));
+}
+
+async function commitDeleteStoredArticle(root: DirectoryHandle, month: string, folder: string): Promise<DeleteStoredArticleResult> {
   await ensurePermission(root);
   assertStoredTarget(month, folder);
   const articlesDirectory = await getOrCreateDirectory(root, 'articles');
@@ -690,7 +718,22 @@ export async function renameStoredArticle(
   }
   const source = updateFrontMatter(stored.source, { title: cleanTitle, updatedAt: new Date().toISOString() });
   if (source === stored.source) throw new ProductError("fileSystem.theDisplayTitleCouldNotBeUpdatedThePhysicalDirectoryIsUnchanged");
-  return saveStoredArticle(root, source, stored.theme, folder, month, { writeTheme: stored.themeValid });
+  return saveStoredArticle(root, source, stored.theme, folder, month, { writeTheme: stored.themeValid, baseline: stored });
+}
+
+// Keep the real disk base separate from editable React state and generated timestamps.
+const locations = new WeakMap<StoredArticle, DirectoryHandle>();
+export async function assertArticleBase(root: DirectoryHandle, baseline: StoredArticle) {
+  const conflict = () => new ProductError('fileSystem.theArticleChangedExternallyAndWasNotOverwrittenRefreshAndRetry');
+  const {month,folder} = baseline;
+  const directory = await getStoredArticleDirectory(root, month, folder, { requestPermission: false });
+  const prior = locations.get(baseline);
+  if (prior?.isSameEntry && !await prior.isSameEntry(directory)) throw conflict();
+  const settings = await inspectSettings(root);
+  if (settings.workspace.articleOrganization[month+'/'+folder]?.archived) throw conflict();
+  const fresh = await readStoredArticle(month, folder, directory);
+  if (fresh.source !== baseline.source || fresh.themeValid !== baseline.themeValid ||
+    JSON.stringify(fresh.theme)!==JSON.stringify(baseline.theme)) throw conflict();
 }
 
 function parsedWithThemeDiagnostics(parsed: ReturnType<typeof parseArticle>, themeResult: ThemeReadResult) {
@@ -727,34 +770,74 @@ async function rebuildMonthIndex(monthDirectory: FileSystemDirectoryHandle, sign
   return rebuilt;
 }
 
+type SaveStoredArticleOptions = {
+  baseline?: StoredArticle;
+  strictCreate?: boolean;
+  writeTheme?: boolean;
+  updateIndex?: boolean;
+  expectedSource?: string;
+  renderRecord?: RenderRecord | null;
+  guard?: ArticleWriteGuard;
+  requestPermission?: boolean;
+  newFolderNames?:Map<string,Set<string>> };
+
 export async function saveStoredArticle(
   root: DirectoryHandle,
   source: string,
   theme: ThemeConfig,
   existingFolder?: string | null,
   existingMonth?: string | null,
-  options: { writeTheme?: boolean; updateIndex?: boolean; expectedSource?: string; renderRecord?: RenderRecord | null; guard?: ArticleWriteGuard; requestPermission?: boolean; newFolderNames?:Map<string,Set<string>> } = {},
+  options: SaveStoredArticleOptions = {},
+): Promise<SaveResult> {
+  return articleCommit(root, () => commitSaveStoredArticle(root, source, theme, existingFolder, existingMonth, options));
+}
+
+async function commitSaveStoredArticle(
+  root: DirectoryHandle,
+  source: string,
+  theme: ThemeConfig,
+  existingFolder?: string | null,
+  existingMonth?: string | null,
+  options: SaveStoredArticleOptions = {},
 ): Promise<SaveResult> {
   await ensurePermission(root, options.requestPermission !== false);
   await options.guard?.(root, []);
+  if (options.baseline) {
+    const old = options.baseline;
+    if (existingMonth !== old.month || existingFolder !== old.folder) throw new ProductError('resources.unsafeTarget');
+    options = { ...options, expectedSource: old.source };
+  }
   if (options.guard && options.renderRecord !== undefined) throw new ProductError('resources.unsafeTarget');
   const directory = async (parent: DirectoryHandle, name: string, path: string[], exclusive = false) => {
-    if (!options.guard) return getOrCreateDirectory(parent, name);
+    if (!options.guard && (!exclusive || !parent.resolve)) return getOrCreateDirectory(parent, name);
+    if (!options.guard) {
+      try { await parent.getDirectoryHandle(name); throw new ProductError('resources.exists', {name}); }
+      catch (error) { if (!isNotFound(error)) throw error; }
+      return parent.getDirectoryHandle(name, { create: true, exclusive: true } as FileSystemGetDirectoryOptions);
+    }
     await options.guard(parent, path.slice(0, -1));
     let target: DirectoryHandle;
     try { target = await parent.getDirectoryHandle(name); if (exclusive) throw new ProductError('resources.exists', { name }); }
-    catch (error) { if (!isNotFound(error)) throw error; await options.guard(parent, path.slice(0, -1)); target = await parent.getDirectoryHandle(name, { create: true }); }
+    catch (error) { if (!isNotFound(error)) throw error; await options.guard(parent, path.slice(0, -1)); target = await parent.getDirectoryHandle(name, { create: true, exclusive } as FileSystemGetDirectoryOptions); }
     await options.guard(target, path); return target;
   };
   const write = async (parent: DirectoryHandle, name: string, content: string, path: string[]) => {
-    if (!options.guard) return writeText(parent, name, content);
-    await options.guard(parent, path.slice(0, -1));
+    if (!options.guard && !(options.expectedSource !== undefined && name === 'article.md')) return writeText(parent, name, content);
+    await options.guard?.(parent, path.slice(0, -1));
     let file: FileSystemFileHandle;
     try { file = await parent.getFileHandle(name); }
-    catch (error) { if (!isNotFound(error)) throw error; await options.guard(parent, path.slice(0, -1)); file = await parent.getFileHandle(name, { create: true }); }
-    await options.guard(file, path);
+    catch (error) { if (!isNotFound(error) || (name === 'article.md' && options.expectedSource !== undefined)) throw error; await options.guard?.(parent, path.slice(0, -1)); file = await parent.getFileHandle(name, { create: true }); }
+    await options.guard?.(file, path);
     const writer = await file.createWritable();
-    try { await writer.write(content); await options.guard(file, path); await writer.close(); }
+    try {
+      await writer.write(content);
+      await options.guard?.(file, path);
+      if (name === 'article.md' && options.expectedSource !== undefined && typeof writer.abort === 'function') {
+        if (options.baseline) await assertArticleBase(root, options.baseline);
+        else if (await (await file.getFile()).text() !== options.expectedSource) throw new ProductError('fileSystem.theArticleChangedExternallyAndWasNotOverwrittenRefreshAndRetry');
+      }
+      await writer.close();
+    }
     catch (error) { try { await writer.abort(); } catch { /* preserve the original error */ } throw error; }
   };
   const read = async (parent: DirectoryHandle, name: string, path: string[]) => {
@@ -781,9 +864,11 @@ export async function saveStoredArticle(
   } else {
     folder = await uniqueFolderName(monthDirectory, parsed.metadata.title,options.newFolderNames);
   }
+  if (options.strictCreate && folder !== sanitizeFolderName(parsed.metadata.title)) throw new ProductError('resources.exists', {name:parsed.metadata.title});
   const articlePath = ['articles', month, folder];
   const articleDirectory = options.expectedSource !== undefined ? await monthDirectory.getDirectoryHandle(folder) : await directory(monthDirectory, folder, articlePath, !existingFolder);
   await options.guard?.(articleDirectory, articlePath);
+  if (options.baseline) await assertArticleBase(root, options.baseline);
   if (options.expectedSource !== undefined && await read(articleDirectory, 'article.md', [...articlePath, 'article.md']) !== options.expectedSource) {
     throw new ProductError("fileSystem.theArticleChangedExternallyAndWasNotOverwrittenRefreshAndRetry");
   }
@@ -836,6 +921,7 @@ export async function saveStoredArticle(
     ...(renderIssue ? { renderIssue } : {}),
   };
 
+  locations.set(savedArticle, articleDirectory);
   let indexUpdated = false;
   let indexError: string | undefined;
   if (options.updateIndex === false) {
@@ -846,14 +932,16 @@ export async function saveStoredArticle(
     indexError = productText("fileSystem.themeSnapshotValidationDidNotPassSourceWasSavedButTheIndex", { "details": themeResult.diagnostics.map((item) => item.message).join('；') });
   } else {
     try {
-      const current = await read(monthDirectory, 'index.json', ['articles', month, 'index.json']).catch(error => { if (options.guard && !isNotFound(error)) throw error; return '{}'; });
+      const current = await read(monthDirectory, 'index.json', ['articles', month, 'index.json']).catch(error => { if (!isNotFound(error) && (options.guard || typeof monthDirectory.resolve === 'function')) throw error; return '{}'; });
       const index = JSON.parse(current) as unknown;
       if (!index || typeof index !== 'object' || Array.isArray(index)) throw new ProductError("fileSystem.indexJsonIsNotAnObjectItWillBeRebuiltFromArticle");
       const nextIndex = { ...(index as Record<string, unknown>), [folder]: indexEntry(savedArticle) };
-      await write(monthDirectory, 'index.json', JSON.stringify(nextIndex, null, 2), ['articles', month, 'index.json']);
+      const indexText = JSON.stringify(nextIndex, null, 2);
+      await write(monthDirectory, 'index.json', indexText, ['articles', month, 'index.json']);
+      if (await read(monthDirectory,'index.json',['articles',month,'index.json']) !== indexText) throw new ProductError('articleFolder.changed');
       indexUpdated = true;
     } catch (error) {
-      if (options.guard) {
+      if (options.guard || options.baseline || options.strictCreate) {
         indexError = productText("fileSystem.sourceSavedMonthlyIndexUpdateFailed", { "cause": productCause(error) });
       } else {
       try {
@@ -878,6 +966,10 @@ export async function saveStoredArticle(
 }
 
 export async function writeArticleSummaryBatch(root: DirectoryHandle, articles: StoredArticle[]): Promise<ArticleIndexIssue[]> {
+  return articleCommit(root, () => commitWriteArticleSummaryBatch(root, articles));
+}
+
+async function commitWriteArticleSummaryBatch(root: DirectoryHandle, articles: StoredArticle[]): Promise<ArticleIndexIssue[]> {
   const byMonth = new Map<string, StoredArticle[]>();
   for (const article of articles) byMonth.set(article.month, [...byMonth.get(article.month) ?? [], article]);
   const issues: ArticleIndexIssue[] = [];
@@ -888,8 +980,13 @@ export async function writeArticleSummaryBatch(root: DirectoryHandle, articles: 
       const value: unknown = JSON.parse(raw);
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ProductError("fileSystem.theMonthlyIndexIsInvalidAndNeedsAManualRebuild");
       const index = value as Record<string, unknown>;
-      for (const article of rows) index[article.folder] = indexEntry(article);
-      await writeText(directory, 'index.json', JSON.stringify(index, null, 2));
+      for (const article of rows) {
+        await assertArticleBase(root, article);
+        index[article.folder] = indexEntry(article);
+      }
+      const verified = JSON.stringify(index, null, 2);
+      await writeText(directory, 'index.json', verified);
+      if (await (await (await directory.getFileHandle('index.json')).getFile()).text() !== verified) throw new ProductError('articleFolder.changed');
     } catch (error) {
       issues.push({ month, ...productMessage("fileSystem.sourceSavedTheMonthlyIndexWasNotUpdated", { "cause": productCause(error) }) });
     }

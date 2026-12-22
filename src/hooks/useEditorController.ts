@@ -1,4 +1,8 @@
 'use client';
+import { articleBlocked, connectLibrary, leaveLibrary, paired, signalLink, stateOf } from '../core/browserLink';
+import { useAgentState } from './useAgentAccess';
+import { protectedPhase } from '../core/access';
+import { prepareSaveSource } from '../core/articles';
 
 import type { GuidePlan, GuidePreparationProgress } from '../lib/entryGuide';
 
@@ -58,6 +62,7 @@ import {
   getStoredArticleDirectory,
   loadThemeLibrary,
   listStoredArticles,
+  assertArticleBase,
   listArticleSummaries,
   articleSummary,
   readStoredArticleById,
@@ -259,6 +264,8 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     navigateRoute(`/${target}/`);
   }, [navigateRoute]);
   const [directory, setDirectory] = useState<FileSystemDirectoryHandle | null>(null);
+  const agent = useAgentState(directory);
+  const agentReadOnly = protectedPhase(agent.phase);
   const [rememberedDirectory, setRememberedDirectory] = useState<FileSystemDirectoryHandle | null>(null);
   const [directoryRestoreState, setDirectoryRestoreState] = useState<'checking' | 'idle' | 'permission-needed'>('checking');
   const [directoryBookmarkIssue, setDirectoryBookmarkIssue] = useState<string | null>(null);
@@ -381,6 +388,8 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   const savedPreviewPendingRef = useRef<ArticleSnapshot | null>(null);
   const formatInspectionRef = useRef(false);
   const articleRef = useRef(article);
+  // The displayed draft can differ from the last successful write (e.g. a generated timestamp).
+  const diskBase = useRef<{ root: FileSystemDirectoryHandle; article: StoredArticle } | null>(null);
   const articleBaselineRef = useRef<ReturnType<typeof articleDraftBaseline> | null>(null);
   const articleDraftKindRef = useRef<'article' | 'article-info'>('article');
   const articleSourceLocationRef = useRef<RememberedEditingLocation | null>(null);
@@ -509,6 +518,10 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     const rootSession = contentLibraryRootSessionRef.current;
     const perform = async () => {
       if (directoryRef.current !== root || contentLibraryRootSessionRef.current !== rootSession) return false;
+      if (articleBlocked(root)) {
+        setStatus({ ...productLabel('agent.blocked'), tone: 'warning' });
+        return false;
+      }
       if (editorWorkspaceIssue) {
         setStatus({ ...productLabel("controller.projectAndAppearanceSettingsRemainReadOnly", { "editorWorkspaceIssue": editorWorkspaceIssue }), tone: 'error' });
         return false;
@@ -583,6 +596,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [article, contentLibraryRootSession, currentTitle, mediaBaseRevision]);
 
   const updateArticle = useCallback((nextSource: string, nextTheme?: ThemeConfig, kind: 'article' | 'article-info' = 'article', folderNameDraft?: string) => {
+    if (articleBlocked(directoryRef.current)) return;
     const documentToken = documentTokenRef.current;
     const current = articleRef.current;
     if (current.folder && current.month && getArticleOrganization(editorWorkspaceRef.current, articleId(current)).archived) {
@@ -609,6 +623,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, []);
 
   const setArticleFolderName = useCallback((name: string) => {
+    if (articleBlocked(directoryRef.current)) return;
     updateArticle(articleRef.current.source, undefined, 'article-info', name);
   }, [updateArticle]);
 
@@ -747,6 +762,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     if (!isAllowed() || directoryRef.current !== root || documentTokenRef.current !== documentToken) { restored?.dispose(); return false; }
     renderEnvironmentRef.current?.dispose(); renderEnvironmentRef.current = restored ?? null;
     const nextArticle: WorkingArticle = { source: stored.source, folder: stored.folder, month: stored.month, theme: stored.theme, themeValid: stored.themeValid, dirty: false, renderRecord: stored.renderRecord, renderSnapshot: restored?.snapshot, renderCss: restored?.css, renderIssue };
+    diskBase.current = root ? { root, article: stored } : null;
     articleBaselineRef.current = articleDraftBaseline(nextArticle);
     historyBaselineRef.current = root
       ? { root, articleId: stored.id, fingerprint: articleFingerprint(stored.source, stored.theme), initialized: false }
@@ -795,7 +811,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
       if (importFolderRef.current.isBusy(root, id)) throw new ProductError('articleFolder.pendingImports');
       blocked = mutationQueueRef.current.beginDelete(root, id);
       if (!blocked) throw new ProductError('articleFolder.changed');
-      moved = await mutationQueueRef.current.run(() => renameStoredArticleDirectory(root, month, folder, name, { expectedSource: target.source, isCurrent: () => matchesSnapshot(target) }));
+      moved = await mutationQueueRef.current.run(() => renameStoredArticleDirectory(root, month, folder, name, { expectedSource: target.source, baseline: savedBase(root, target), isCurrent: () => !articleBlocked(root) && matchesSnapshot(target) }));
       mutationQueueRef.current.finishDelete(blocked); blocked = null;
       if (!matchesSnapshot(target)) return null;
       importFolderRef.current.moved(root, id, moved.article.folder);
@@ -844,6 +860,13 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     return () => { cancelled = true; };
   }, [articleMode, cacheLoadedArticleReport, compiledRevision, isCompiling, loadInspectionRevision, matchesSnapshot, previewElement, snapshotFor]);
 
+  function savedBase(root: FileSystemDirectoryHandle, target: ArticleSnapshot) {
+    if (!target.folder) return;
+    const base = diskBase.current;
+    if (base?.root !== root || base.article.id !== target.articleId) throw new ProductError('articleFolder.sourceChanged');
+    return base.article;
+  }
+
   const performSaveSnapshot = useCallback(async (snapshot: ArticleSnapshot, isAllowed: () => boolean = () => true): Promise<SaveSnapshotResult> => {
     const root = snapshot.directory;
     if (!root) {
@@ -854,18 +877,15 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
       setStatus({ ...productLabel("controller.archivedArticlesAreReadOnlyUnarchiveTheArticleBeforeSaving"), tone: 'warning' });
       return { ok: false, current: matchesSnapshot(snapshot) };
     }
+    if (articleBlocked(root)) return {ok:false,current:false};
     const parsedSnapshot = parseArticle(snapshot.source);
     const hasErrors = parsedSnapshot.diagnostics.some((item) => item.level === 'error');
     const preserveThemeSnapshot = Boolean(snapshot.folder) && !snapshot.themeValid;
-    const nextSource = hasErrors
-      ? snapshot.source
-      : updateFrontMatter(snapshot.source, {
-          updatedAt: new Date().toISOString(),
-          ...(preserveThemeSnapshot ? {} : { theme: { id: snapshot.theme.id, version: snapshot.theme.version } }),
-        });
+    const nextSource = hasErrors ? snapshot.source : prepareSaveSource(snapshot.source, snapshot.theme, preserveThemeSnapshot);
     try {
       if (!isAllowed()) return { ok: false, current: matchesSnapshot(snapshot) };
-      const result = await saveStoredArticle(root, nextSource, snapshot.theme, snapshot.folder, snapshot.month, { writeTheme: !preserveThemeSnapshot });
+      const result = await saveStoredArticle(root, nextSource, snapshot.theme, snapshot.folder, snapshot.month, { writeTheme: !preserveThemeSnapshot, baseline: savedBase(root, snapshot) });
+      if (directoryRef.current === root && documentTokenRef.current === snapshot.documentToken) diskBase.current = {root, article: result.article};
       const currentDocument = matchesSnapshot(snapshot) && mutationQueueRef.current.canSave(snapshot.documentToken);
       const nextDocumentToken = currentDocument
         ? result.article.id === snapshot.documentToken.articleId
@@ -927,9 +947,12 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
       if (!isAllowed() || !matchesSnapshot(snapshot)) return { ok: false };
       const persisted = await mutationQueueRef.current.run(async () => {
         if (!isAllowed()) return false;
-        if (!matchesSnapshot(snapshot) || !mutationQueueRef.current.canSave(snapshot.documentToken)) throw new ProductError("controller.theArticleSessionChangedTheRenderRecordWasNotUpdated");
+        if (articleBlocked(root) || !matchesSnapshot(snapshot) || !mutationQueueRef.current.canSave(snapshot.documentToken)) throw new ProductError("controller.theArticleSessionChangedTheRenderRecordWasNotUpdated");
         const savedDirectory = await getStoredArticleDirectory(root, snapshot.month!, snapshot.folder!);
         if (!isAllowed()) return false;
+        const base = savedBase(root, snapshot);
+        if (!base || base.source !== snapshot.source) throw new ProductError('articleFolder.sourceChanged');
+        await assertArticleBase(root, base);
         return await persistRenderRecord(root, savedDirectory, prepared);
       });
       if (!persisted) return { ok: false };
@@ -994,9 +1017,10 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     return finishSavedSnapshot(result, isAllowed, quiet);
   }, [matchesSnapshot, performSaveSnapshot, finishSavedSnapshot, renameSavedArticleFolder]);
 
-  const saveCurrent = useCallback(async (): Promise<boolean> => {
+  const saveCurrent = useCallback(async (options?: { handoff?: boolean }): Promise<boolean> => {
+    if (articleBlocked(directoryRef.current)) return false;
     if (mediaOperationRef.current || historyOperationRef.current || articleCreationRef.current) return false;
-    const showReport = getPreviewPreferences().saveReport;
+    const showReport = !options?.handoff && getPreviewPreferences().saveReport;
     const snapshot = snapshotFor();
     setLoadInspectionRevision(null);
     const result = await saveSnapshot(snapshot, () => true, true);
@@ -1053,6 +1077,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [cacheLoadedArticleReport, compileCurrent, matchesSnapshot, publishSourceFormatReport, snapshotFor]);
 
   const updateCurrentStyles = useCallback(async () => {
+    if (articleBlocked(directoryRef.current)) return false;
     const root = directoryRef.current, token = documentTokenRef.current;
     if (!root || !token) return false;
     const loaded = await activateLibraryFormat(root, () => directoryRef.current === root && documentTokenRef.current === token);
@@ -1273,6 +1298,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [beginHistoryOperation, finishHistoryOperation, matchesSnapshot, snapshotFor]);
 
   const createManualHistorySnapshot = useCallback(async () => {
+    if (articleBlocked(directoryRef.current)) return false;
     const root = directoryRef.current;
     let target = snapshotFor();
     if (!root || target.directory !== root || target.documentToken.root !== root) return;
@@ -1321,6 +1347,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [articleSettings.autoSnapshot.maxCount, beginHistoryOperation, finishHistoryOperation, matchesSnapshot, saveSnapshot, snapshotFor]);
 
   const deleteHistorySnapshot = useCallback(async (snapshot: ArticleHistorySnapshot): Promise<boolean> => {
+    if (articleBlocked(directoryRef.current)) return false;
     const current = snapshotFor(), root = current.directory;
     if (!root || !current.month || !current.folder || current.documentToken.root !== root || historyRefreshPending || getArticleOrganization(editorWorkspaceRef.current, current.articleId).archived) return false;
     const lease = beginHistoryOperation();
@@ -1349,6 +1376,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [beginHistoryOperation, finishHistoryOperation, historyRefreshPending, historySnapshots, matchesSnapshot, snapshotFor]);
 
   const toggleHistoryRetention = useCallback(async (snapshot: ArticleHistorySnapshot, retained: boolean) => {
+    if (articleBlocked(directoryRef.current)) return false;
     const root = directoryRef.current;
     const current = snapshotFor();
     if (!root || !current.month || !current.folder || current.documentToken.root !== root) return;
@@ -1410,6 +1438,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [beginHistoryOperation, finishHistoryOperation, matchesSnapshot, snapshotFor]);
 
   const restoreHistorySnapshot = useCallback(async (targetSnapshot: ArticleHistorySnapshot) => {
+    if (articleBlocked(directoryRef.current)) return;
     const current = snapshotFor();
     const root = current.directory;
     if (current.folder && current.month && getArticleOrganization(editorWorkspaceRef.current, current.articleId).archived) {
@@ -1434,14 +1463,14 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
         }
         let restored: Awaited<ReturnType<typeof saveStoredArticle>>;
         try {
-          restored = await saveStoredArticle(root, targetSnapshot.source, targetSnapshot.theme, current.folder, current.month, { renderRecord: targetSnapshot.renderRecord ?? null });
+          restored = await saveStoredArticle(root, targetSnapshot.source, targetSnapshot.theme, current.folder, current.month, { baseline: savedBase(root,current), renderRecord: targetSnapshot.renderRecord ?? null });
         } catch (error) {
           throw new ProductError("controller.articleMdWritingFailedTheOriginalManuscriptWasNotOverwrittenCheckpointIs", { "cause": productCause(error), "checkpoint_snapshotId": checkpoint.snapshot.id });
         }
         if (!restored.article.themeValid) {
           let rollback: Awaited<ReturnType<typeof saveStoredArticle>>;
           try {
-            rollback = await saveStoredArticle(root, current.source, current.theme, current.folder, current.month, { renderRecord: current.renderRecord ?? null });
+            rollback = await saveStoredArticle(root, current.source, current.theme, current.folder, current.month, { baseline: restored.article, renderRecord: current.renderRecord ?? null });
           } catch (rollbackError) {
             throw new ProductError("controller.themeJsonWritingFailedAndRollbackIsIncompleteRestoreManuallyFromCheckpoint", { "cause": productCause(rollbackError), "checkpoint_snapshotId": checkpoint.snapshot.id });
           }
@@ -1483,6 +1512,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [articleSettings.autoSnapshot.maxCount, applyStoredArticle, beginHistoryOperation, finishHistoryOperation, loadStoredArticles, matchesSnapshot, snapshotFor]);
 
   const saveHistoryAsArticle = useCallback(async (selected: ArticleHistorySnapshot, title: string, targetMonth: string) => {
+    if (articleBlocked(directoryRef.current)) return false;
     const report = (label: ReturnType<typeof productLabel>, tone: Exclude<Tone, 'neutral'>) => {
       const notice = { ...label, tone };
       setHistoryNotice({ ...notice, notify: false }); notifyToast({ key: 'history-fork', ...notice });
@@ -1510,7 +1540,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
           theme: { id: selected.theme.id, version: selected.theme.version },
         });
         try {
-          const saved = await saveStoredArticle(root, source, selected.theme, carrier.article.folder, carrier.article.month, { renderRecord: selected.renderRecord ?? null });
+          const saved = await saveStoredArticle(root, source, selected.theme, carrier.article.folder, carrier.article.month, { baseline: carrier.article, renderRecord: selected.renderRecord ?? null });
           if (!saved.article.themeValid) throw new ProductError("controller.themeJsonValidationFailed", { "details": productJoin(saved.article.parse.diagnostics.map(productDiagnosticReference), '；') });
           return { article: saved.article, folderCollision: carrier.folderCollision, indexUpdated: saved.indexUpdated, indexError: saved.indexError };
         } catch (error) {
@@ -1742,6 +1772,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
         let month = asset.month;
         let theme: ThemeConfig;
         let currentDocument = false;
+        let baseline: StoredArticle | undefined;
 
         if (ownerIsCurrent) {
           if (!initialToken || documentTokenRef.current !== initialToken || !mutationQueueRef.current.canSave(initialToken)) {
@@ -1756,6 +1787,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
           const stored = await readStoredArticleById(root, asset.month, asset.folder);
           if (!isRootCurrent()) return { fileCreated: false, ...productMessage("controller.theLibrarySessionChangedNoNewFileWasWritten"), tone: 'warning' as const };
           if (!stored) return { fileCreated: false, ...productMessage("controller.theOwningArticleIsNoLongerInThisLibraryNoNewFile"), tone: 'warning' as const };
+          baseline = stored;
           source = stored.source;
           folder = stored.folder;
           month = stored.month;
@@ -1803,7 +1835,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
           return { fileCreated: true, fileName: created.fileName, ...messageInfo, tone: sourceSaved && !saveResult.result?.indexError ? 'success' as const : 'warning' as const };
         }
 
-        const saved = await saveStoredArticle(root, nextSource, theme, folder, month, { writeTheme: false, expectedSource: source, requestPermission: false, guard: async (handle, path) => {
+        const saved = await saveStoredArticle(root, nextSource, theme, folder, month, { writeTheme: false, baseline, expectedSource: source, requestPermission: false, guard: async (handle, path) => {
           if (!isRootCurrent() || mutationQueueRef.current.isDeleting(root, asset.articleId)) throw new ProductError('resources.changed');
           const actual = await root.resolve(handle);
           if (!actual || actual.join('/') !== path.join('/')) throw new ProductError('resources.unsafeTarget');
@@ -2032,6 +2064,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [readAndApplyArticle, runAfterDraftDecision]);
 
   const openArticleInfo = useCallback((stored?: ArticleSummary) => {
+    if (articleBlocked(directoryRef.current)) return;
     if (stored && stored.id !== articleId(articleRef.current)) {
       runAfterDraftDecision({
         label: productText("controller.viewInformationFor", { "stored_parse_metadataTitle": stored.parse.metadata.title }),
@@ -2080,6 +2113,9 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   const manageLibraryMedia = useCallback(async (operation: MediaMutation): Promise<MediaActionOutcome> => {
     const root = directoryRef.current, session = contentLibraryRootSessionRef.current;
     const current = () => root !== null && directoryRef.current === root && contentLibraryRootSessionRef.current === session;
+    if (articleBlocked(root) && (operation.type !== 'describe' || operation.assets.some(asset => asset.kind !== 'shared'))) {
+      return { ok:false, tone:'warning', ...productMessage('agent.blocked') };
+    }
     if (!root || !operation.assets.length || mediaOperationRef.current || historyOperationRef.current) return { ok: false, tone: 'error', ...productMessage("controller.anotherOperationIsInProgressOrNoAssetIsSelected") };
     const outcomes: MediaActionOutcome[] = [];
     const failedKeys: string[] = [];
@@ -2265,6 +2301,8 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     let libraryReady = false;
     try {
           if (!isCurrentSelection()) return;
+          await connectLibrary(handle);
+          if (!isCurrentSelection()) { leaveLibrary(handle); return; }
           selectedRoot = handle;
           setEditorAppearanceLoaded(false);
           setEditorAppearanceVerified(false);
@@ -2272,6 +2310,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
           setEditorDirectoryId(bookmarkId);
           if (bookmarkId) activateEditorThemeDirectory(bookmarkId);
           const previousRoot = directoryRef.current;
+          if (previousRoot && previousRoot !== handle) leaveLibrary(previousRoot);
           directoryRef.current = handle;
           invalidateFormatBundle(handle.name, productText("controller.loadingLibraryFormatConfiguration"), { loading: true });
           invalidateThemePreviewSample(handle.name);
@@ -2330,7 +2369,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
           fontSessionDisposeRef.current = () => {};
           void beginFontLoad(handle, selection);
           if (!isCurrentSelection() || directoryRef.current !== handle) return;
-          try { await initializeThemeDefaults(handle); } catch (error) { defaultsIssue = [defaultsIssue, error instanceof Error ? error.message : String(error)].filter(Boolean).join('；'); }
+          try { if (!articleBlocked(handle)) await initializeThemeDefaults(handle); } catch (error) { defaultsIssue = [defaultsIssue, error instanceof Error ? error.message : String(error)].filter(Boolean).join('；'); }
           if (!isCurrentSelection() || directoryRef.current !== handle) return;
           await activateThemePreviewSample(handle, () => isCurrentSelection() && directoryRef.current === handle);
           if (!isCurrentSelection() || directoryRef.current !== handle) return;
@@ -2789,6 +2828,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   );
 
   const changeTheme = useCallback((theme: ThemeConfig) => {
+    if (articleBlocked(directoryRef.current)) return;
     if (!capabilityAllowed('articleTheme')) return;
     if (!directoryRef.current) {
       setStatus({ ...productLabel("controller.chooseALibraryInSettingsBeforeApplyingATheme"), tone: 'warning' });
@@ -2864,6 +2904,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [capabilityAllowed, articleSettings.autoSnapshot.maxCount, beginHistoryOperation, compileCurrent, finishHistoryOperation, matchesSnapshot, snapshotFor, updateArticle]);
 
   const applyThemeFromLibrary = useCallback((theme: ThemeConfig) => {
+    if (articleBlocked(directoryRef.current)) return;
     if (!capabilityAllowed('articleTheme')) return;
     const root = directoryRef.current;
     const current = articleRef.current;
@@ -2896,6 +2937,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [capabilityAllowed, changeTheme, navigateArticleMode, storedArticles]);
 
   const createNewArticle = useCallback(() => {
+    if (articleBlocked(directoryRef.current)) return;
     if (articleCreationBusyRef.current || mediaOperationRef.current || historyOperationRef.current) return;
     if (!directoryRef.current) {
       setStatus({ ...productLabel("controller.chooseALibraryInSettingsBeforeCreatingAnArticle"), tone: 'warning' });
@@ -2917,6 +2959,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [articleMode, navigateArticleMode, navigateRoute, runAfterDraftDecision]);
 
   const createArticleFromTemplate = useCallback(async (source: string, selectedTheme: ThemeConfig, projectId: string | null): Promise<boolean> => {
+    if (articleBlocked(directoryRef.current)) return false;
     const creation = articleCreationRef.current;
     if (!creation || articleCreationBusyRef.current || mediaOperationRef.current || historyOperationRef.current) return false;
     const isCurrent = () => articleCreationRef.current === creation && directoryRef.current === creation.root && contentLibraryRootSessionRef.current === creation.session;
@@ -2959,6 +3002,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, [openDocument, persistEditorWorkspace, saveSnapshot, snapshotFor, storedArticles, updateArticle]);
 
   const beginCopy = useCallback((target: ArticleSummary) => {
+    if (articleBlocked(directoryRef.current)) return;
     const current = articleRef.current;
     const forkCurrent = articleId(current) === target.id && current.folder === target.folder && current.month === target.month;
     const active = typeof document === 'undefined' ? null : document.activeElement;
@@ -2972,6 +3016,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   }, []);
 
   const confirmCopy = useCallback(() => {
+    if (articleBlocked(directoryRef.current)) return;
     const target = copyTarget;
     const root = directoryRef.current;
     if (!target || !root) return;
@@ -3029,7 +3074,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   const trashQueue = useCallback(<T,>(work: () => Promise<T>) => mutationQueueRef.current.run(work), []);
   const trash = useArticleTrash({
     root: directory, session: contentLibraryRootSession, libraryId: editorDirectoryId,
-    ready: Boolean(notificationsReady && directory && editorAppearanceLoaded && !settingsIssue), enabled: articleSettings.trash.enabled,
+    ready: Boolean(!agentReadOnly && notificationsReady && directory && editorAppearanceLoaded && !settingsIssue), enabled: articleSettings.trash.enabled,
     isCurrent: (root, session) => directoryRef.current === root && contentLibraryRootSessionRef.current === session,
     queue: trashQueue,
     onRestored: async root => {
@@ -3043,6 +3088,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
   });
 
   const confirmDelete = useCallback(() => {
+    if (articleBlocked(directoryRef.current)) return;
     const targets = deleteTargets;
     const root = directoryRef.current;
     if (!targets.length || !root || settingsIssue) return;
@@ -3280,7 +3326,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
     const root = directory;
     const token = documentTokenRef.current;
     const id = articleId(article);
-    if (!editorPageRef.current || !root || settingsIssue || !articleSettings.autoSave.enabled || !article.dirty ||
+    if (agentReadOnly || !editorPageRef.current || !root || settingsIssue || !articleSettings.autoSave.enabled || !article.dirty ||
       (article.folder && article.month && getArticleOrganization(editorWorkspace, id).archived) ||
       !token || token.root !== root || token.articleId !== id || !mutationQueueRef.current.canSave(token)) return;
     const timer = window.setInterval(() => {
@@ -3288,7 +3334,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
         const current = articleRef.current;
         const activeToken = documentTokenRef.current;
         if (current.folder && current.month && getArticleOrganization(editorWorkspaceRef.current, id).archived) return;
-        if (!editorPageRef.current || articleCreationRef.current || historyOperationRef.current || autoSaveBusyRef.current || mediaOperationRef.current || !current.dirty || directoryRef.current !== root ||
+        if (articleBlocked(root) || !editorPageRef.current || articleCreationRef.current || historyOperationRef.current || autoSaveBusyRef.current || mediaOperationRef.current || !current.dirty || directoryRef.current !== root ||
           activeToken !== token || articleId(current) !== id || activeToken?.root !== root || activeToken.articleId !== id ||
           !mutationQueueRef.current.canSave(token)) return;
         autoSaveBusyRef.current = true;
@@ -3301,13 +3347,13 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
       })();
     }, articleSettings.autoSave.intervalSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [view, articleMode, articleSettings.autoSave.enabled, articleSettings.autoSave.intervalSeconds, article.dirty, article.folder, article.month, currentDocumentGeneration, directory, editorWorkspace, saveSnapshot, settingsIssue, snapshotFor]);
+  }, [agentReadOnly, view, articleMode, articleSettings.autoSave.enabled, articleSettings.autoSave.intervalSeconds, article.dirty, article.folder, article.month, currentDocumentGeneration, directory, editorWorkspace, saveSnapshot, settingsIssue, snapshotFor]);
 
   useEffect(() => {
     const root = directory;
     const token = documentTokenRef.current;
     const id = articleId(article);
-    if (!editorPageRef.current || !root || settingsIssue || !articleSettings.autoSnapshot.enabled ||
+    if (agentReadOnly || !editorPageRef.current || !root || settingsIssue || !articleSettings.autoSnapshot.enabled ||
       (article.folder && article.month && getArticleOrganization(editorWorkspace, id).archived) ||
       !token || token.root !== root || token.articleId !== id ||
       !mutationQueueRef.current.canSave(token)) return;
@@ -3316,7 +3362,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
         const current = articleRef.current;
         const activeToken = documentTokenRef.current;
         if (current.folder && current.month && getArticleOrganization(editorWorkspaceRef.current, id).archived) return;
-        if (!editorPageRef.current || articleCreationRef.current || historyOperationRef.current || autoSnapshotBusyRef.current || mediaOperationRef.current || directoryRef.current !== root || activeToken !== token ||
+        if (articleBlocked(root) || !editorPageRef.current || articleCreationRef.current || historyOperationRef.current || autoSnapshotBusyRef.current || mediaOperationRef.current || directoryRef.current !== root || activeToken !== token ||
           articleId(current) !== id || activeToken?.root !== root || activeToken.articleId !== id || !mutationQueueRef.current.canSave(token)) return;
         if ((!current.folder || !current.month) && !current.dirty) return;
         autoSnapshotBusyRef.current = true;
@@ -3379,7 +3425,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
       })();
     }, articleSettings.autoSnapshot.intervalMinutes * 60 * 1000);
     return () => window.clearInterval(timer);
-  }, [view, articleMode, article.folder, article.month, articleSettings.autoSnapshot.enabled, articleSettings.autoSnapshot.intervalMinutes, articleSettings.autoSnapshot.maxCount, currentDocumentGeneration, directory, editorWorkspace, matchesSnapshot, saveSnapshot, settingsIssue, snapshotFor]);
+  }, [agentReadOnly, view, articleMode, article.folder, article.month, articleSettings.autoSnapshot.enabled, articleSettings.autoSnapshot.intervalMinutes, articleSettings.autoSnapshot.maxCount, currentDocumentGeneration, directory, editorWorkspace, matchesSnapshot, saveSnapshot, settingsIssue, snapshotFor]);
 
   useEffect(() => {
     if (mounted) void compileCurrent();
@@ -3436,6 +3482,7 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
         ? editorWorkspace.projects.find((project) => project.id === selectedArticleCollection.slice('project:'.length))?.name ?? productText("controller.project")
         : productText("controller.allArticles");
   const markdownImport = useMarkdownImport({
+    readOnly: agentReadOnly,
     root: directory, session: contentLibraryRootSession,
     isCurrent: (root, session) => directoryRef.current === root && contentLibraryRootSessionRef.current === session,
     protect: runAfterDraftDecision, queue: mutationQueueRef.current,
@@ -3446,16 +3493,70 @@ export function useEditorController(seedLocale: UILocale = 'en-US') {
       return applyStoredArticle(stored, true, root);
     },
     setStatus,
-    canWriteArticle: (root, id) => !mutationQueueRef.current.isDeleting(root, id),
+    canWriteArticle: (root, id) => !articleBlocked(root) && !mutationQueueRef.current.isDeleting(root, id),
     onResource: (root, id, resource) => { recordMediaArrival(root, id, resource.reference); },
     onTaskFinished: root => { if (directoryRef.current === root) setCompletedImportBatches(value => value + 1); },
   });
   importCancelRef.current = markdownImport.cancelArticle;
   importFolderRef.current = { isBusy: markdownImport.articleFolderIsBusy, moved: markdownImport.articleFolderMoved };
+  // Re-read committed articles only. A handoff must not unmount an unrelated editor.
+  useEffect(() => {
+    if (!directory || !paired(directory)) return;
+    let stopped = false, last = '';
+    const current = () => !stopped && directoryRef.current === directory;
+    let timer: number;
+    const sync = async () => {
+      try {
+        const state = await signalLink(directory);
+        if (!current()) return;
+        const key = [state.generation, state.revision, state.phase].join(':');
+        if (key !== last && (state.phase === 'active' || state.phase === 'returning')) {
+          await refreshArticles(directory);
+          const article = articleRef.current;
+          if (!current()) return;
+          // Another page may have saved a draft while approving. Refresh on the
+          // grant itself even when the agent has not submitted its first change.
+          if (article.month && article.folder) {
+            const stored = await readStoredArticleById(directory, article.month, article.folder);
+            const safe = () => current() && articleRef.current === article && stateOf(directory).generation === state.generation;
+            if (!safe()) return;
+            // A cancelled or interrupted handoff can return to a dirty editor.
+            // Keep its original base so the existing save guard detects conflicts.
+            if (!article.dirty && (stored.source !== article.source || JSON.stringify(stored.theme) !== JSON.stringify(article.theme))) {
+              const source=sourceTextareaRef.current, preview=previewRef.current?.ownerDocument.scrollingElement;
+              const pos=source && [source.selectionStart,source.selectionEnd,source.scrollTop];
+              const top=preview?.scrollTop;
+              if (!await applyStoredArticle(stored,false,directory,safe)) return;
+              requestAnimationFrame(()=>{
+                if(!current() || articleRef.current.source!==stored.source)return;
+                if(pos && sourceTextareaRef.current){sourceTextareaRef.current.setSelectionRange(pos[0],pos[1]);sourceTextareaRef.current.scrollTop=pos[2]}
+                const viewport=previewRef.current?.ownerDocument.scrollingElement;
+                if(viewport && top!==undefined && viewport.ownerDocument!==document)viewport.scrollTop=top;
+              });
+            }
+          }
+          if (current() && state.phase === 'returning') {
+            const latest = stateOf(directory);
+            if (latest.phase !== 'returning' || latest.generation !== state.generation || latest.revision !== state.revision) return;
+            const reply = await signalLink(directory, 'synced');
+            if (reply.phase !== 'idle') return;
+          }
+          last=key;
+        }
+      } catch (error) {
+        if (current()) setStatus({...productErrorLabel(error),tone:'warning'});
+      } finally {if(!stopped)timer=window.setTimeout(sync,1200)}
+    };
+    void sync();
+    return () => {stopped=true;window.clearTimeout(timer)};
+  }, [directory,refreshArticles,applyStoredArticle]);
+
   const renderedFormat = compiledFormatRef.current;
   const sourceStatus = status.formatRevision === undefined && renderedFormat && matchesSnapshot(renderedFormat.snapshot)
     ? compiledArticleFormatStatus(renderedFormat.report, renderedFormat.snapshot.revision, renderedFormat.classes) : status;
   return {
+    agent, agentReadOnly, handoffBusy: () => Boolean(mutationQueueRef.current.busy() || historyOperationRef.current || mediaOperationRef.current || articleCreationRef.current ||
+      autoSaveBusyRef.current || autoSnapshotBusyRef.current || markdownImport.busy || markdownImport.resourcesActive() || editorWorkspaceBusy || settingsBusy),
     mounted, fileSystemReady, view, articleMode, navigateView, navigateArticleMode, registerNavigationGuard, runWithNavigationGuard, markdownImport, trash,
     directory, setDirectory, contentLibraryRootSession, contentLibrariesState, setContentLibrariesState,
     directoryName, setDirectoryName, libraryLoadIssue, rememberedDirectoryName: rememberedDirectory?.name ?? null,

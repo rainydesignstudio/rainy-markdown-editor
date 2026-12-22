@@ -14,6 +14,7 @@ function sidebar() {
   const locale = { locale: 'en-US', preferenceSaved: true, setLocale: async value => { localeChanges.push(value); locale.locale = value; await instance.changeLanguage(value); } };
   const module = { exports: {} };
   vm.runInNewContext(code, { module, exports: module.exports, require(id) {
+    if (id === './AgentStatus') return {AgentStatus:()=>null};
     if (id === 'react/jsx-runtime') return { jsx, jsxs };
     if (id.endsWith('/EditingDrafts')) return { useEditingDrafts: () => [], UnsavedMark: 'unsaved-mark' };
     if (id.endsWith('/editingDrafts')) return { hasEditingDraft: () => false };

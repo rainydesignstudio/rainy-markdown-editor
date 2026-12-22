@@ -1,5 +1,6 @@
 'use client';
 
+import { useBlocked } from '../../hooks/useAgentAccess';
 import { ConfirmDialog } from '../global/ConfirmDialog';
 
 import { OperationFeedback } from '../global/OperationFeedback';
@@ -176,6 +177,7 @@ export function ArticlesPage({
 
   const scope = JSON.stringify([collection, query, month, selectedCategories]);
   const totals = summarizeArticleListChecks(filtered, checks);
+  const agentBlocked = useBlocked();
   const listBusy = busy || listWork !== null;
   useEffect(() => { onCancelCheck(true); setMoreTagsOpen(false); return () => onCancelCheck(true); }, [scope, directory, onCancelCheck]);
 
@@ -221,7 +223,7 @@ export function ArticlesPage({
               <strong className="font-mono text-3xl font-medium tracking-tight text-accent-text">{formatUINumber(filtered.length, locale, { minimumIntegerDigits: 2, useGrouping: false })}</strong>
               <span className="text-xs text-muted">{t('articles:documentUnit', { count: filtered.length })}</span>
             </div>
-            {collection !== 'archived' ? <ButtonBar label={t('articles:actions.label')}>{onImportMarkdown||onImportTasks ? <Button icon="apply"  type="button" onClick={onImportMarkdown??onImportTasks} label={t('messages:imports.title')} /> : null}<Button icon="plus" variant="primary"  type="button" data-create-article-trigger="overview" onClick={onNew} label={t('articles:newArticle')} /></ButtonBar> : null}
+            {collection !== 'archived' ? <ButtonBar label={t('articles:actions.label')} title={agentBlocked ? t('messages:agent.blocked') : undefined}>{onImportMarkdown||onImportTasks ? <Button icon="apply"  type="button" disabledReason={agentBlocked ? 'agent' : undefined} onClick={onImportMarkdown??onImportTasks} label={t('messages:imports.title')} /> : null}<Button icon="plus" variant="primary"  type="button" disabledReason={agentBlocked ? 'agent' : undefined} data-create-article-trigger="overview" onClick={onNew} label={t('articles:newArticle')} /></ButtonBar> : null}
           </div>
         </PageHeading>
 
@@ -257,22 +259,22 @@ export function ArticlesPage({
             </div>
             {selectionActive ? <ButtonBar label={collection === 'archived' ? t('articles:selection.archiveActions') : t('articles:selection.actions')}>
               {collection === 'archived' ? <>
-                <Button icon="restore" className="min-h-8 px-2 py-1 text-xs" type="button" disabled={!selectedArticles.length || busy} onClick={() => onArchiveMany(selectedArticles, false)} label={t('articles:unarchive')} />
-                <Button icon="delete" variant="danger" className="min-h-8 px-2 py-1 text-xs" type="button" disabled={!selectedArticles.length || busy} onClick={() => onDeleteMany(selectedArticles)} label={t('common:actions.delete')} />
+                <Button icon="restore" className="min-h-8 px-2 py-1 text-xs" type="button" disabledReason={agentBlocked ? 'agent' : undefined} disabled={!selectedArticles.length || busy} onClick={() => onArchiveMany(selectedArticles, false)} label={t('articles:unarchive')} />
+                <Button icon="delete" variant="danger" className="min-h-8 px-2 py-1 text-xs" type="button" disabledReason={agentBlocked ? 'agent' : undefined} disabled={!selectedArticles.length || busy} onClick={() => onDeleteMany(selectedArticles)} label={t('common:actions.delete')} />
               </> : <>
                 <div ref={projectMenuRef} className="relative">
-                  <Button icon="folder" ref={projectMenuButtonRef} className="min-h-8 px-2 py-1 text-xs" type="button" aria-expanded={projectMenuOpen} aria-controls="bulk-project-menu" disabled={!selectedArticles.length || busy} onClick={() => setProjectMenuOpen((open) => !open)} label={t('articles:selection.group')} />
+                  <Button icon="folder" ref={projectMenuButtonRef} className="min-h-8 px-2 py-1 text-xs" type="button" aria-expanded={projectMenuOpen} aria-controls="bulk-project-menu" disabledReason={agentBlocked ? 'agent' : undefined} disabled={!selectedArticles.length || busy} onClick={() => setProjectMenuOpen((open) => !open)} label={t('articles:selection.group')} />
                   {projectMenuOpen ? <div id="bulk-project-menu" className="absolute top-full left-0 z-20 mt-2 grid w-56 max-h-56 gap-0.5 overflow-x-clip overflow-y-auto rounded-md border border-line bg-panel p-1 shadow-panel scrollbar-thin scrollbar-thumb-line scrollbar-track-transparent" role="group" aria-label={t('articles:selection.targetProject')}>
                     {[{ id: null, name: t('articles:collections.unclassified') }, ...projectsInOrder].map((project) => <button key={project.id ?? 'unclassified'} className="w-full break-words rounded-sm px-3 py-2 text-left text-xs text-secondary hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent" type="button" onClick={() => { setProjectMenuOpen(false); void onClassifyMany(selectedArticles, project.id); }}>{project.name}</button>)}
                   </div> : null}
                 </div>
-                <Button icon="archive" className="min-h-8 px-2 py-1 text-xs" type="button" disabled={!selectedArticles.length || busy} onClick={() => onArchiveMany(selectedArticles, true)} label={t('articles:collections.archived')} />
+                <Button icon="archive" className="min-h-8 px-2 py-1 text-xs" type="button" disabledReason={agentBlocked ? 'agent' : undefined} disabled={!selectedArticles.length || busy} onClick={() => onArchiveMany(selectedArticles, true)} label={t('articles:collections.archived')} />
               </>}
             </ButtonBar> : null}
             <ButtonBar label={t('common:actions.group')} className="ml-auto min-w-0"><OperationFeedback id="article-list-operation" notice={listNotice.label ? listNotice : null} tone={listNotice.tone} /><OperationFeedback id="article-index-diagnostics" label={t('common:feedback.indexDiagnostics') + ' (' + indexIssues.length + ')'} notice={indexIssues.length ? productReference('shared.compose', { parts: productJoin(indexIssues.map(issue => productJoin([`articles/${issue.month}/index.json`, ' · ', productDiagnosticReference(issue)])), '\n') }) : null} summary={productReference('feedback.filesRepair', { count: indexIssues.length })} tone="warning">{indexIssues.length ? <Button icon="reset"  type="button" disabled={listBusy} onClick={() => setIndexDecision([...new Set(indexIssues.map(item => item.month))])} label={t('articles:index.rebuild')} /> : null}</OperationFeedback>
               <span className="status-copy" data-tone={totals.error || totals.failed ? 'error' : totals.warning || totals.stale ? 'warning' : 'neutral'} role="status">{filtered.length ? t('articles:checks.summary', totals) + (totals.stale ? t('articles:checks.staleSummary', { count: totals.stale }) : '') + (totals.failed ? t('articles:checks.failedSummary', { count: totals.failed }) : '') : t('articles:checks.empty')}</span>
               {listWork?.kind === 'check' ? <><span className="text-xs text-muted">{t('articles:checks.progress', listWork)}</span><Button icon="close" className="min-h-8 px-2 py-1 text-xs" type="button" onClick={() => onCancelCheck()} label={t('articles:checks.cancel')} /></> : <Button icon="check" className="min-h-8 px-2 py-1 text-xs" type="button" disabled={!filtered.length || listBusy} onClick={() => void onCheck([...filtered])} label={t('articles:checks.run')} />}
-              <IconButton tooltip={t('articles:index.rebuildCurrent')} disabled={listBusy || !indexMonths.length} onClick={() => setIndexDecision(month === 'all' ? [...indexMonths] : [month])} icon="reset" />
+              <IconButton tooltip={t('articles:index.rebuildCurrent')} disabledReason={agentBlocked ? 'agent' : undefined} disabled={listBusy || !indexMonths.length} onClick={() => setIndexDecision(month === 'all' ? [...indexMonths] : [month])} icon="reset" />
               <IconButton tooltip={t('common:actions.refresh')} icon="reset" disabled={listBusy} onClick={onRefresh} />
             </ButtonBar>
           </div>
@@ -311,7 +313,7 @@ export function ArticlesPage({
                     {current && !selectionActive ? <span className="absolute inset-y-3 left-0 w-0.75 rounded-full bg-accent" aria-hidden="true" /> : null}
                     <span className="w-8 shrink-0 pt-0.5 text-center font-mono text-xs text-faint md:pt-0" aria-hidden="true">{formatUINumber(index + 1, locale, { minimumIntegerDigits: 2, useGrouping: false })}</span>
                     {selectionActive ? <span className="min-w-0 flex-1 text-left">{content}</span> : <button className="min-w-0 flex-1 border-0 bg-transparent p-0 text-left focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-accent" type="button" onClick={() => onOpen(item)}>{content}</button>}
-                    {selectionActive ? <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-faint data-[checked=true]:border-accent data-[checked=true]:bg-accent data-[checked=true]:text-on-accent" data-checked={selected} aria-hidden="true"><svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" />{selected ? <path d="m7 12 3.5 3.5L17 9" /> : null}</svg></span> : <ArticleActionsMenu article={item} archived={collection === 'archived' || organization.archived} disabled={busy} onInfo={onInfo} onArchive={onArchive} onFork={onFork} onDelete={onDelete} />}
+                    {selectionActive ? <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-faint data-[checked=true]:border-accent data-[checked=true]:bg-accent data-[checked=true]:text-on-accent" data-checked={selected} aria-hidden="true"><svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" />{selected ? <path d="m7 12 3.5 3.5L17 9" /> : null}</svg></span> : <ArticleActionsMenu article={item} archived={collection === 'archived' || organization.archived} disabledReason={agentBlocked ? 'agent' : undefined} disabled={busy} onInfo={onInfo} onArchive={onArchive} onFork={onFork} onDelete={onDelete} />}
                   </article>
                 );
               })}
@@ -320,7 +322,7 @@ export function ArticlesPage({
             <div className="flex min-h-48 flex-col items-center justify-center gap-3 p-8 text-center" aria-live="polite">
               <strong className="font-sub-heading text-sm font-semibold text-primary">{indexIssues.length && !articles.length ? t('articles:list.fixIndex') : articles.length ? t('articles:list.noMatches') : collection === 'archived' ? t('articles:list.archiveEmpty') : t('articles:list.empty')}</strong>
               <p className="m-0 max-w-112 text-sm text-muted mt-3">{indexIssues.length && !articles.length ? t('articles:list.fixIndexHelp') : articles.length ? t('articles:list.noMatchesHelp') : collection === 'archived' ? t('articles:list.archiveEmptyHelp') : t('articles:list.emptyHelp')}</p>
-              {!indexIssues.length && !articles.length && collection !== 'archived' ? <ButtonBar label={t('articles:newArticle')}><Button icon="plus"  type="button" data-create-article-trigger="empty" onClick={onNew} label={t('articles:newArticle')} /></ButtonBar> : null}
+              {!indexIssues.length && !articles.length && collection !== 'archived' ? <ButtonBar label={t('articles:newArticle')}><Button icon="plus"  type="button" disabledReason={agentBlocked ? 'agent' : undefined} data-create-article-trigger="empty" onClick={onNew} label={t('articles:newArticle')} /></ButtonBar> : null}
             </div>
           )}
         </section>

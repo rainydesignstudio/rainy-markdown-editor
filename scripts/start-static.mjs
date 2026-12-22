@@ -102,7 +102,12 @@ function contentSecurityPolicy(filePath) {
   ].join('; ');
 }
 
+let bridge;
 const server = http.createServer((request, response) => {
+  if (process.env.RAINY_LINK_LIBRARY && !bridge) {
+    response.writeHead(503); response.end('Not ready'); return;
+  }
+  if (bridge && request.url === '/__rainy_link') { void bridge.handle(request, response); return; }
   const requestUrl = new URL(request.url ?? '/', `http://${host}:${port}`);
   if (basePath && requestUrl.pathname !== basePath && !requestUrl.pathname.startsWith(basePath + '/')) {
     response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); response.end('Not found'); return;
@@ -124,7 +129,9 @@ const server = http.createServer((request, response) => {
       'content-type': contentType(filePath),
       'x-content-type-options': 'nosniff',
     });
-    response.end(bytes);
+    if (bridge && path.basename(filePath) === 'index.html') {
+      response.end(bytes.toString('utf8').replace('</head>', '<meta name="rainy-link" content="'+bridge.generation+'"></head>'));
+    } else response.end(bytes);
     return;
   }
   response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
@@ -140,6 +147,32 @@ server.on('error', (error) => {
   process.exitCode = 1;
 });
 
-server.listen(port, host, () => {
+async function listen() {
+  // Claim the port first. A rejected startup must not replace a live session.
+  await new Promise((resolve,reject) => {
+    server.once('error',reject);
+    server.listen(port, host, resolve);
+  });
+  if (process.env.RAINY_LINK_LIBRARY) {
+    const {openBridge} = await import('../tools/node/bridge.mjs');
+    bridge = await openBridge(process.env.RAINY_LINK_LIBRARY, 'http://' + host + ':' + port);
+  }
   console.log(t('cli.listening', { host, port }));
+  if (bridge) {
+    // A terminal and its command wrapper can deliver both signals.
+    let closing = false;
+    for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => {
+      if (closing) return;
+      closing = true;
+      // Finish outstanding bridge requests before taking the same IPC lease to close.
+      await new Promise(resolve => server.close(resolve));
+      try { await bridge.close(); }
+      catch (error) { console.error(error.code ?? error.message); process.exitCode = 1; }
+    });
+  }
+}
+void listen().catch(error => {
+  if (server.listening) server.close();
+  if (error.code !== 'EADDRINUSE') console.error(error.message);
+  process.exitCode = 1;
 });

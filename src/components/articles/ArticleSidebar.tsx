@@ -52,6 +52,7 @@ function ArticleSidebarRow({
   current,
   dirty,
   disabled,
+  disabledReason,
   onOpen,
   onInfo,
   onArchive,
@@ -66,6 +67,7 @@ function ArticleSidebarRow({
   current: boolean;
   dirty: boolean;
   disabled: boolean;
+  disabledReason?: 'agent';
   onOpen: (article: ArticleSummary) => void;
   onInfo: (article: ArticleSummary) => void;
   onArchive: (article: ArticleSummary, archived: boolean) => void;
@@ -78,7 +80,7 @@ function ArticleSidebarRow({
   return (
     <div
       className="article-sidebar-row-wrap group hover:bg-rail data-[current=true]:hover:bg-accent-soft"
-      draggable={!archived}
+      draggable={!archived && !disabledReason && !disabled}
       onDragStart={(event) => onDragStart(event, article)}
       onDragOver={(event) => { if (!archived) event.preventDefault(); }}
       onDrop={(event) => onDrop(event, projectId, article.id)}
@@ -89,7 +91,7 @@ function ArticleSidebarRow({
         <span className="article-sidebar-label">{article.parse.metadata.title || t('articles:untitled')}</span>
         {dirty ? <UnsavedMark /> : null}
       </button>
-      <ArticleActionsMenu article={article} archived={archived} disabled={disabled} insetSummary onInfo={onInfo} onArchive={onArchive} onFork={onFork} onDelete={onDelete} />
+      <ArticleActionsMenu disabledReason={disabledReason} article={article} archived={archived} disabled={disabled} insetSummary onInfo={onInfo} onArchive={onArchive} onFork={onFork} onDelete={onDelete} />
     </div>
   );
 }
@@ -128,6 +130,9 @@ export function ArticleSidebar({
   const [renameValue, setRenameValue] = useState('');
   const { collapsed: unclassifiedCollapsed, toggle: toggleUnclassified } = useUnclassifiedCollapsed();
   const [archivedCollapsed, setArchivedCollapsed] = useState(false);
+  // Project visibility still works while its persisted preferences are read-only.
+  const [localCollapse, setLocalCollapse] = useState<Record<string, boolean>>({});
+  useEffect(() => setLocalCollapse({}), [controller.directory, controller.agentReadOnly]);
   const newProjectInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -240,6 +245,7 @@ export function ArticleSidebar({
       archived={archived}
       current={controller.currentArticleId === article.id && controller.articleMode === 'editor'}
       dirty={hasEditingDraft(drafts, controller.directory, 'articles', article.id)}
+      disabledReason={controller.agentReadOnly?'agent':undefined}
       disabled={controller.editorWorkspaceBusy || controller.mediaOperation !== null || controller.historyBusy}
       onOpen={(item) => { controller.openStoredArticle(item); onCloseMobile(); }}
       onInfo={controller.openArticleInfo}
@@ -282,46 +288,47 @@ export function ArticleSidebar({
 
               <div className="article-sidebar-divider" aria-hidden="true" />
               <section className="article-sidebar-section" aria-label={t('articles:projects.title')}>
-                <div className="article-sidebar-section-label"><span>{t('articles:projects.title')}</span><div className="flex items-center gap-1"><details className="project-settings-menu"><summary aria-label={t('articles:projects.manage')} data-tooltip={t('articles:projects.manage')} className="hover:bg-hover hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg><span>{t('common:actions.more')}</span></summary><div role="group" aria-label={t('articles:projects.manage')}><button type="button" disabled={controller.editorWorkspaceBusy} onClick={(event) => { event.currentTarget.closest('details')!.open = false; setCreatingProject(true); requestAnimationFrame(() => newProjectInputRef.current?.focus()); }}>{t('articles:projects.new')}</button></div></details><button className="article-sidebar-add" type="button" aria-label={t('articles:newManuscript')} data-tooltip={t('articles:newManuscript')} disabled={controller.editorWorkspaceBusy || controller.mediaOperation !== null || controller.historyBusy} data-create-article-trigger="sidebar" onClick={controller.createNewArticle}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button></div></div>
+                <div className="article-sidebar-section-label"><span>{t('articles:projects.title')}</span><div className="flex items-center gap-1"><details className="project-settings-menu"><summary aria-disabled={controller.agentReadOnly||undefined} data-disabled-reason={controller.agentReadOnly?'agent':undefined} aria-label={t('articles:projects.manage')} data-tooltip={t('articles:projects.manage')} className="hover:bg-hover hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg><span>{t('common:actions.more')}</span></summary><div role="group" aria-label={t('articles:projects.manage')}><button type="button" disabled={controller.agentReadOnly || controller.editorWorkspaceBusy} onClick={(event) => { event.currentTarget.closest('details')!.open = false; setCreatingProject(true); requestAnimationFrame(() => newProjectInputRef.current?.focus()); }}>{t('articles:projects.new')}</button></div></details><button className="article-sidebar-add" type="button" aria-label={t('articles:newManuscript')} data-tooltip={t('articles:newManuscript')} aria-disabled={controller.agentReadOnly||undefined} data-disabled-reason={controller.agentReadOnly?'agent':undefined} disabled={controller.editorWorkspaceBusy || controller.mediaOperation !== null || controller.historyBusy} data-create-article-trigger="sidebar" onClick={controller.createNewArticle}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button></div></div>
                 {creatingProject ? <form className="article-project-form" onSubmit={handleCreateProject}>
                   <label htmlFor="new-project-name">{t('articles:projects.new')}</label>
-                  <input ref={newProjectInputRef} id="new-project-name" value={projectName} onChange={event => setProjectName(event.target.value)} maxLength={48} placeholder={t('articles:projects.name')} disabled={controller.editorWorkspaceBusy} />
-                  <div><button type="submit" disabled={!projectName.trim() || controller.editorWorkspaceBusy}>{t('common:actions.save')}</button><button type="button" onClick={() => setCreatingProject(false)}>{t('common:actions.cancel')}</button></div>
+                  <input ref={newProjectInputRef} id="new-project-name" value={projectName} onChange={event => setProjectName(event.target.value)} maxLength={48} placeholder={t('articles:projects.name')} disabled={controller.agentReadOnly || controller.editorWorkspaceBusy} />
+                  <div><button type="submit" disabled={controller.agentReadOnly || !projectName.trim() || controller.editorWorkspaceBusy}>{t('common:actions.save')}</button><button type="button" onClick={() => setCreatingProject(false)}>{t('common:actions.cancel')}</button></div>
                 </form> : null}
                 {controller.editorProjectsInDisplayOrder.map((project) => {
                   const groupArticles = orderArticlesForGroup(controller.articleList, controller.editorWorkspace, project.id, false);
                   const renaming = renamingProjectId === project.id;
+                  const folded = controller.agentReadOnly ? localCollapse[project.id] ?? project.collapsed : project.collapsed;
                   return (
                     <div
                       key={project.id}
                       className="article-project"
-                      draggable={project.pinned && !controller.editorWorkspaceBusy}
+                      draggable={!controller.agentReadOnly && project.pinned && !controller.editorWorkspaceBusy}
                       onDragStart={(event) => { event.dataTransfer.setData(PROJECT_DRAG, project.id); event.dataTransfer.effectAllowed = 'move'; }}
                       onDragOver={(event) => { if (event.dataTransfer.types.includes(PROJECT_DRAG)) event.preventDefault(); }}
                       onDrop={(event) => handleProjectDrop(event, project.id)}
                     >
                       <div className="article-project-head group/collection">
                         <div className="flex min-h-9 min-w-0 flex-1 items-center rounded-md text-sm font-semibold text-secondary hover:bg-hover">
-                          <button className="grid size-9 shrink-0 place-items-center rounded-md text-faint hover:text-primary focus-visible:outline-2 focus-visible:outline-accent" type="button" aria-label={t('articles:projects.toggle', { action: project.collapsed ? t('common:actions.expand') : t('common:actions.collapse'), name: project.name })} aria-expanded={!project.collapsed} onClick={() => void controller.setProjectCollapsed(project.id, !project.collapsed)}><Chevron expanded={!project.collapsed} /></button>
+                          <button className="grid size-9 shrink-0 place-items-center rounded-md text-faint hover:text-primary focus-visible:outline-2 focus-visible:outline-accent" type="button" aria-label={t('articles:projects.toggle', { action: folded ? t('common:actions.expand') : t('common:actions.collapse'), name: project.name })} aria-expanded={!folded} onClick={() => controller.agentReadOnly ? setLocalCollapse(items => ({ ...items, [project.id]: !folded })) : void controller.setProjectCollapsed(project.id, !folded)}><Chevron expanded={!folded} /></button>
                           <button className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md pr-3 text-left text-sm font-semibold text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-accent data-[active=true]:text-accent-text" type="button" aria-label={t('articles:counts.named', { name: project.name, count: groupArticles.length })} data-active={controller.selectedArticleCollection === `project:${project.id}`} aria-current={controller.selectedArticleCollection === `project:${project.id}` ? 'page' : undefined} onClick={() => closeAndSelect(`project:${project.id}`)}><CollectionLabel name={project.name} count={groupArticles.length} /></button>
                         </div>
-                        <ProjectSettingsMenu
+                        {!controller.agentReadOnly && <ProjectSettingsMenu
                           project={project}
                           onRename={() => { setRenamingProjectId(project.id); setRenameValue(project.name); requestAnimationFrame(() => renameInputRef.current?.focus()); }}
                           onDelete={() => controller.setProjectDeleteTarget({ id: project.id, name: project.name })}
                           onMoveUp={() => movePinnedProject(project.id, -1)}
                           onMoveDown={() => movePinnedProject(project.id, 1)}
-                        />
-                        <button className="article-project-pin" type="button" aria-label={project.pinned ? t('articles:projects.unpinLabel', { name: project.name }) : t('articles:projects.pinLabel', { name: project.name })} aria-pressed={project.pinned} data-active={project.pinned} data-tooltip={project.pinned ? t('articles:projects.unpin') : t('articles:projects.pin')} disabled={controller.editorWorkspaceBusy} onClick={() => void controller.setProjectPinned(project.id, !project.pinned)}><PinIcon active={project.pinned} /><span className="article-project-pin-copy">{project.pinned ? t('articles:projects.pinned') : t('articles:projects.pinShort')}</span></button>
+                        />}
+                        <button aria-disabled={controller.agentReadOnly||undefined} data-disabled-reason={controller.agentReadOnly && !controller.editorWorkspaceBusy?"agent":undefined} className="article-project-pin" type="button" aria-label={project.pinned ? t('articles:projects.unpinLabel', { name: project.name }) : t('articles:projects.pinLabel', { name: project.name })} aria-pressed={project.pinned} data-active={project.pinned} data-tooltip={project.pinned ? t('articles:projects.unpin') : t('articles:projects.pin')} disabled={controller.editorWorkspaceBusy} onClick={() => !controller.agentReadOnly && void controller.setProjectPinned(project.id, !project.pinned)}><PinIcon active={project.pinned} /><span className="article-project-pin-copy">{project.pinned ? t('articles:projects.pinned') : t('articles:projects.pinShort')}</span></button>
                       </div>
                       {renaming ? (
                         <form className="article-project-form" onSubmit={(event) => void handleRenameProject(event, project)}>
                           <label htmlFor={`rename-project-${project.id}`}>{t('articles:projects.name')}</label>
-                          <input ref={renameInputRef} id={`rename-project-${project.id}`} value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={48} disabled={controller.editorWorkspaceBusy} />
+                          <input ref={renameInputRef} id={`rename-project-${project.id}`} value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={48} disabled={controller.agentReadOnly || controller.editorWorkspaceBusy} />
                           <div><button type="submit" disabled={!renameValue.trim() || controller.editorWorkspaceBusy}>{t('common:actions.save')}</button><button type="button" onClick={() => setRenamingProjectId(null)}>{t('common:actions.cancel')}</button></div>
                         </form>
                       ) : null}
-                      {!project.collapsed ? (
+                      {!folded ? (
                         <div className="article-project-articles" onDragOver={(event) => { if (event.dataTransfer.types.includes(ARTICLE_DRAG)) event.preventDefault(); }} onDrop={(event) => handleArticleDrop(event, project.id)}>
                           {groupArticles.map((item) => renderArticle(item, project.id, false))}
                           {groupArticles.length === 0 ? <p className="article-project-empty">{t('articles:projects.dragHere')}</p> : null}

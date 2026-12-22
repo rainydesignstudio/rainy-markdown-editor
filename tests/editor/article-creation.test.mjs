@@ -1,3 +1,5 @@
+import {prepareSaveSource} from '../../src/core/articles.ts';
+import {articleBlocked} from '../../src/core/browserLink.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -30,7 +32,7 @@ function saving() {
   workspace.projects.push({ id: 'project', name: 'Project', collapsed: false, pinned: false });
   const articleId = article => article.folder && article.month ? `${article.month}/${article.folder}` : 'draft';
   const initial = { source: 'previous article', theme: BASIC_THEME, themeValid: true, dirty: false, month: null, folder: null };
-  const context = {
+  const context = { articleBlocked, diskBase:{current:null}, savedBase:()=>undefined, prepareSaveSource, agentReadOnly:false,
     ...messages, parseArticle, updateFrontMatter, sanitizeFolderName, getArticleOrganization, moveArticleToProject,
     articleId, articleDraftBaseline, articleDraftChanged, articleFingerprint: () => 'fingerprint',
     directoryRef: { current: root }, contentLibraryRootSessionRef: { current: 1 }, articleCreationRef: { current: { root, session: 1, target: null } },
@@ -131,7 +133,7 @@ test('repeat submission cannot write twice and a same-title creation preserves t
 test('opening honors the existing dirty-draft decision; cancelling before submission returns to its entry page', () => {
   const root = {}, routes = [], previous = { source: 'existing unsaved source' };
   let pending, opened = false;
-  const context = { ...messages, articleMode: 'overview', directoryRef: { current: root }, articleRef: { current: previous },
+  const context = { articleBlocked, ...messages, articleMode: 'overview', directoryRef: { current: root }, articleRef: { current: previous },
     articleCreationRef: { current: null }, articleCreationReturnFocusRef: { current: null }, articleCreationBusyRef: { current: false }, mediaOperationRef: { current: false }, historyOperationRef: { current: null }, contentLibraryRootSessionRef: { current: 1 },
     setStatus() {}, navigateRoute() {}, navigateArticleMode: mode => routes.push(mode), setShowTemplateDialog: value => { opened = value; },
     runAfterDraftDecision: action => { pending = action; } };
@@ -149,7 +151,7 @@ test('creation close restores the logical opener after route remount, and a subm
     let frame, focused = 0, selector;
     const target = { isConnected: true, focus: () => focused++ };
     const pending = { mode: trigger ? 'overview' : 'editor', trigger };
-    const context = { articleCreationReturnFocusRef: { current: pending }, showTemplateDialog: false, view: 'articles', articleMode: pending.mode,
+    const context = { articleBlocked, articleCreationReturnFocusRef: { current: pending }, showTemplateDialog: false, view: 'articles', articleMode: pending.mode,
       sourceTextareaRef: { current: target }, document: { querySelector: value => { selector = value; return target; } },
       window: { requestAnimationFrame: run => { frame = run; return 1; }, cancelAnimationFrame() {} }, useEffect: effect => effect() };
     vm.runInNewContext(ts.transpileModule(source.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);

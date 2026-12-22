@@ -7,8 +7,8 @@
 <p align="center">简体中文 · <a href="../en-US/README.md">English</a> · <a href="../../../README.md">项目入口</a></p>
 
 <p align="center">
-  <a href="../../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-4CAF50?style=for-the-badge" alt="MIT License" /></a>
-  <a href="https://github.com/rainydesignstudio/rainy-markdown-editor/tree/v0.4.1.2"><img src="https://img.shields.io/badge/RELEASE-v0.4.1.2-2563EB?style=for-the-badge" alt="Release v0.4.1.2" /></a>
+  <a href="../../../LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20No%20Claude-4CAF50?style=for-the-badge" alt="MITNC-1.0 + No Claude" /></a>
+  <a href="https://github.com/rainydesignstudio/rainy-markdown-editor/tree/v0.4.2.0"><img src="https://img.shields.io/badge/RELEASE-v0.4.2.0-2563EB?style=for-the-badge" alt="Release v0.4.2.0" /></a>
   <a href="../../../package.json"><img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js 16" /></a>
   <a href="../../../package.json"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&amp;logo=react&amp;logoColor=black" alt="React 19" /></a>
   <a href="../../../package.json"><img src="https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 6" /></a>
@@ -92,7 +92,13 @@
 
 **Agent Readable：先读 [AGENT-GUIDE.md](AGENT-GUIDE.md)；后续操作按[持续查阅要求](AGENT-GUIDE.md#doc-manual-use)取用说明书。** 安装来源与版本以你确认的仓库和分支为准。
 
-公开安装版为 `0.4.1.2`（package为 `0.4.1+patch.2`）。线上页面的实际功能以其运行版本为准。
+本版为 `0.4.2.0`（package `0.4.2`）。线上功能以实际运行版本为准。
+
+### 让 Agent 操作已有资料库
+
+已有同版 MCP 或 CLI 时可直接查稿，默认只读。从源码使用时先安装依赖，再运行 `npm run agent:build`。用 `node dist/rainy.mjs --library "/absolute/library" capabilities` 核对资料库和权限。联动写入需按[接入与交还](AGENT-GUIDE.md#doc-agent-tools)启动本机工作台并确认范围。官网和普通静态页不提供本机联动。
+
+接手期间，本库文章只读，仍可选字、复制和查找。尝试修改正文时，顶部提示会说明如何接回。点击导航中的「Agent 编辑中」可查看接手范围、时长和最近写入。选择「接回编辑」一次，等在线页面同步后即可继续编辑。
 
 <a name="doc-run-yourself"></a>
 
@@ -418,7 +424,15 @@ npm run build
 
 反馈问题时提供应用版本、系统／浏览器、操作步骤、预期和实际结果；涉及资料时使用可分享的最小样例。贡献代码、主题或片段时先复现，再验证保存、预览与对应输出。真实目录权限、系统剪贴板和微信接收方检查分别记录，不能用自动测试代替。
 
-当前代码源和版本见 [package.json](../../../package.json)，功能变化也可在应用版本按钮中查看。本项目采用 [MIT License](../../../LICENSE)。随附字体和第三方资源沿用各自许可，详见原资源文件与包信息。
+当前代码源和版本见 [package.json](../../../package.json)，功能变化也可在应用版本按钮中查看。
+
+## 许可 · No Claude
+
+Rainy 文稿台欢迎使用 Claude 系列以外的模型，以及 Claude Code 以外的 Agent 宿主。
+
+自 0.4.2.0 起，本项目自有内容采用 [MITNC-1.0 + Rainy Markdown Editor No Claude 补充条款](../../../LICENSE)。禁止直接或间接将受本许可约束的内容用于 Claude 系列模型或 Claude Code，包括通过第三方应用、API、代理服务、模型路由及多 Agent 工作流使用。
+
+0.4.1.2 及此前已发布版本继续适用其原有许可。第三方组件、字体及用户独立创作的文章和素材保留各自的权利归属。具体范围以完整 [LICENSE](../../../LICENSE) 为准。
 
 ## 🤝 文档设计依据
 

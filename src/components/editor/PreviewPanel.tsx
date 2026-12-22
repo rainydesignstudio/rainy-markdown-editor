@@ -4,7 +4,7 @@ import { ColumnSplitter } from '../global/ColumnSplitter';
 
 import { useUITranslation } from '../global/UILocaleProvider';
 
-import { previewSurfaceStyle } from '../../lib/article-format/preview';
+import { clipboardSurface } from '../../lib/article-format/preview';
 import { useFormatSnapshot } from '../../hooks/useFormatSnapshot';
 import { useLibraryCapability } from '../../hooks/useLibraryCapability';
 
@@ -163,13 +163,15 @@ export function PreviewPanel({
     const syncPlaceholder = () => {
       const hasContent = Boolean(node.textContent || node.querySelector('img, svg, video, audio, canvas, table, hr'));
       node.dataset.empty = String(!hasContent);
+      const doc = previewRef.current?.ownerDocument;
+      Object.assign(node.style, clipboardSurface(formatSnapshot, doc === node.ownerDocument ? null : doc));
     };
     syncPlaceholder();
     // Both native editing and the programmatic paste button change this uncontrolled DOM.
     const observer = new MutationObserver(syncPlaceholder);
     observer.observe(node, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
-  }, [clipboardReceiverRef]);
+  }, [clipboardReceiverRef, previewRef, formatSnapshot, dockOpen, compiledRevision]);
     return (
     <section ref={panelRef} tabIndex={-1} aria-label={t('editor:workspace.preview')} onPointerDownCapture={event => {
       // Static preview text has no native focus target. Keep subsequent shortcuts
@@ -223,7 +225,7 @@ export function PreviewPanel({
                 <p className="m-0 min-w-0 text-xs text-muted">{t('editor:clipboard.description')}</p>
                 <ButtonBar label={t('editor:clipboard.paste')}><Button icon="clipboard" className="shrink-0" type="button" onClick={() => void onPaste()} disabled={mediaBusy || readOnly || !parsed.canCopy || !article.themeValid} label={t('editor:clipboard.paste')} /></ButtonBar>
               </div>
-              <div ref={clipboardReceiverRef} className="clipboard-receiver before:pointer-events-none data-[empty=true]:before:content-[attr(aria-placeholder)]" contentEditable={!readOnly} suppressContentEditableWarning style={{ ...previewSurfaceStyle(false, liveFormatSnapshot), color: liveFormatSnapshot.bundle.formatter.preview.color }} role="textbox" aria-multiline="true" aria-label={t('editor:clipboard.aria')} aria-placeholder={t('editor:clipboard.placeholder')} />
+              <div ref={clipboardReceiverRef} className="clipboard-receiver before:pointer-events-none data-[empty=true]:before:content-[attr(aria-placeholder)]" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={t('editor:clipboard.aria')} aria-placeholder={t('editor:clipboard.placeholder')} />
             </div>
           </div>
         </section>

@@ -1,4 +1,51 @@
 {
+  "agent": {
+    "request": "Handoff requested",
+    "draining": "Handing over…",
+    "active": "Agent editing",
+    "reconnecting": "Waiting for reload",
+    "reviewHint": "Check the last write. Select “Take back editing” to reread the library and sync.",
+    "returnFailed": "Cannot take back editing. Check the local service and library permissions.",
+    "syncHint": "Checking drafts on all pages. If this takes too long, check the connection and folder access on other pages.",
+    "returning": "Syncing changes…",
+    "review": "Review needed",
+    "take": "Take back editing",
+    "inspect": "View request",
+    "confirm": "{{agent}} requests editing access",
+    "resolve": "Review draft",
+    "save": "Save and hand over",
+    "allow": "Allow handoff",
+    "draft": "Review unsaved changes first.",
+    "reason": "Articles will be read-only. You can still read them and manage independent resources.",
+    "retry": "Check your connection, drafts and pending writes, then try again.",
+    "paused": "Paused during handoff. Your previous settings will resume on return.",
+    "library": "Library",
+    "scopeLabel": "Access",
+    "scope": {
+      "once": "One write",
+      "task": "Task · {{count}} steps",
+      "hold": "Keep editing",
+      "legacy": "Manual return"
+    },
+    "operations": {
+      "article_create": "Create article",
+      "article_update": "Update article",
+      "history_checkpoint": "Create checkpoint",
+      "index_repair": "Repair index"
+    },
+    "explain": {
+      "once": "One write in this library. Control returns after verification.",
+      "task": "Only these steps, in order. Control returns after the final step.",
+      "hold": "Allow repeated writes in this library until you or the agent returns control. Approve only if you requested this.",
+      "legacy": "This tool requires an explicit handback."
+    },
+    "allowHold": "Allow continued editing",
+    "elapsed": "Elapsed",
+    "lastWrite": "Last write",
+    "noWrite": "No writes yet",
+    "unknown": "Check required",
+    "notStarted": "Not started"
+  },
   "brand": {
     "workspace": "Manuscript Workspace",
     "name": "RAINY DESIGN"

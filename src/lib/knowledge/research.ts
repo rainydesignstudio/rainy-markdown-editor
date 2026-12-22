@@ -1,3 +1,5 @@
+import {ProductError} from '../i18n/productMessages';
+import {articleBlocked} from '../../core/browserLink';
 import { articleIdentityMap, adoptArticleReferences } from '../articleIdentity';
 import { knowledgeSourceDirectory } from './source';
 import { isKnowledgeId, knowledgePath, type KnowledgeCapture } from './model';
@@ -99,7 +101,15 @@ export function updateResearch(root: FileSystemDirectoryHandle, source: Readonly
     const previous = file ? await file.text() : '';
     const data = handle ? validateResearch(JSON.parse(previous), source.binding.sourceId) : { schemaVersion: 1 as const, sourceId: source.binding.sourceId, topics: [], citations: [] };
     mapReferences(data, await articleIdentityMap(root, true));
-    mutate(data); mapReferences(data, await adoptArticleReferences(root, referenceIds(data), () => assertKnowledgeIndexTarget(root, source))); validateResearch(data, source.binding.sourceId);
+    const links = () => JSON.stringify([data.topics.filter(t=>t.articleIds.length).map(t=>[t.id,t.articleIds]).sort(), data.citations.map(c=>[c.citationId,c.articleId]).sort()]);
+    const before = links();
+    mutate(data);
+    if (articleBlocked(root)) {
+      if (links() !== before) throw new ProductError('agent.blocked');
+    } else {
+      mapReferences(data, await adoptArticleReferences(root, referenceIds(data), () => assertKnowledgeIndexTarget(root, source)));
+    }
+    validateResearch(data, source.binding.sourceId);
     const text = JSON.stringify(data, null, 2) + '\n'; if (new Blob([text]).size > 16 * 1024 * 1024) return invalid();
     await assertKnowledgeIndexTarget(root, source);
     let owned: { name: string; handle: FileSystemFileHandle; modified: number } | undefined, writer: FileSystemWritableFileStream | undefined;

@@ -11,8 +11,8 @@ const PopoverOwner = createContext<string | null>(null);
 export type PopoverSpace = { width: number; height: number };
 
 /** Controlled by the toolbar so opening one control closes its sibling. */
-export function IconPopover({ label, tooltip = label, icon, open, disabled = false, kind = 'menu', triggerVariant = 'surface', triggerChildren, triggerProps, inline, anchorRef, align = 'start', panelClassName, onMeasure, onKeyDown, onToggle, onClose, children }: {
-  label: string; tooltip?: ReactNode; icon: IconGraphic; open: boolean; disabled?: boolean;
+export function IconPopover({ label, tooltip = label, icon, open, disabled = false, disabledReason, kind = 'menu', triggerVariant = 'surface', triggerChildren, triggerProps, inline, anchorRef, align = 'start', panelClassName, onMeasure, onKeyDown, onToggle, onClose, children }: {
+  label: string; tooltip?: ReactNode; icon: IconGraphic; open: boolean; disabled?: boolean; disabledReason?: 'agent';
   kind?: 'menu' | 'dialog'; onToggle: () => void; onClose: () => void; children: ReactNode;
   triggerVariant?: 'surface' | 'inline' | 'preference' | 'field'; triggerChildren?: ReactNode;
   inline?: boolean;
@@ -104,8 +104,8 @@ export function IconPopover({ label, tooltip = label, icon, open, disabled = fal
 
   return <>
     <span ref={triggerRef} hidden={inline} className={inline ? 'hidden' : field ? 'contents' : triggerVariant === 'preference' ? 'flex w-full shrink-0' : 'inline-flex shrink-0'}>{field
-      ? <TooltipButton {...triggerProps} tooltip={tooltip} aria-label={label} role="combobox" aria-haspopup={kind} aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={onToggle} className={`field flex min-w-0 items-center gap-2 text-left aria-disabled:cursor-not-allowed aria-disabled:opacity-55 ${triggerProps?.className ?? ''}`}>{triggerChildren}{typeof icon === 'string' ? <ContentIcon name={icon} /> : icon}</TooltipButton>
-      : <IconButton variant={triggerVariant} icon={icon} tooltip={tooltip} aria-label={label} aria-haspopup={kind} aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={onToggle}>{triggerChildren}</IconButton>}</span>
+      ? <TooltipButton {...triggerProps} disabledReason={disabledReason} tooltip={tooltip} aria-label={label} role="combobox" aria-haspopup={kind} aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={onToggle} className={`field flex min-w-0 items-center gap-2 text-left aria-disabled:cursor-not-allowed aria-disabled:opacity-55 ${triggerProps?.className ?? ''}`}>{triggerChildren}{typeof icon === 'string' ? <ContentIcon name={icon} /> : icon}</TooltipButton>
+      : <IconButton disabledReason={disabledReason} variant={triggerVariant} icon={icon} tooltip={tooltip} aria-label={label} aria-haspopup={kind} aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={onToggle}>{triggerChildren}</IconButton>}</span>
     {(open || responsive) && typeof document !== 'undefined' ? (responsive ? renderPanel() : createPortal(renderPanel(), target ?? document.body)) : null}
   </>;
 

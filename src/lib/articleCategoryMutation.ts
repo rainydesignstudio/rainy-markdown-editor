@@ -22,7 +22,7 @@ export async function removeArticleCategories(root: FileSystemDirectoryHandle, t
       if (categories.length === stored.parse.metadata.categories.length) { skipped.push(target.id); continue; }
       if (options.isArchived(target.id)) throw new ProductError("articleCategoryMutation.theArticleIsArchivedTheOriginalManuscriptIsUnchanged");
       const source = updateFrontMatter(stored.source, { categories, updatedAt: new Date().toISOString() });
-      const saved = await saveStoredArticle(root, source, stored.theme, stored.folder, stored.month, { writeTheme: false, updateIndex: false, expectedSource: stored.source });
+      const saved = await saveStoredArticle(root, source, stored.theme, stored.folder, stored.month, { writeTheme: false, updateIndex: false, baseline: stored });
       changed.push(saved.article);
     } catch (error) {
       failures.push({ id: target.id, message: error instanceof Error ? error.message : String(error) });

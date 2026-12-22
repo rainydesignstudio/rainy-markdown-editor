@@ -14,7 +14,7 @@ import { ButtonBar } from './ButtonBar';
 
 export type ToastLifetime = { mode: 'auto'; durationMs: number; countdown?: ToastCountdown } | { mode: 'manual' } | { mode: 'locked' };
 export type ToastAction = { id: string; label: ProductMessageInfo; presentation: 'icon' | 'text' | 'icon-text'; icon?: ComponentProps<typeof ContentIcon>['name']; disabled?: boolean; run: () => void | Promise<void> };
-export type ToastNotice = { key: string; label: string; tone: ToastTone; summary?: ProductMessageInfo; details?: unknown; lifetime?: ToastLifetime; actions?: ToastAction[]; diagnostic?: boolean };
+export type ToastNotice = { key: string; label: string; tone: ToastTone; deduplicate?: boolean; summary?: ProductMessageInfo; details?: unknown; lifetime?: ToastLifetime; actions?: ToastAction[]; diagnostic?: boolean };
 export type ToastContainerOptions = { maxVisible?: number; enterFrom?: 'top' | 'bottom' | 'left' | 'right'; motionDurationMs?: number };
 export type ToastItem = ToastNotice & { id: number; countdown?: ToastCountdown; ownsCountdown?: boolean; exiting?: boolean };
 const ToastContext = createContext<((notice: ToastNotice | { key: string; dismiss: true }, event?: string) => void) | null>(null);
@@ -71,6 +71,7 @@ export function ToastProvider({ children, initiallyReady = true, maxVisible = 3,
     const item = 'dismiss' in notice ? null : createToastItem(notice, ++sequence.current);
     setQueue(previous => {
       if (!item) return { visible: previous.visible.map(value => value.key === notice.key ? { ...value, exiting: true } : value), pending: previous.pending.filter(value => value.key !== notice.key) };
+      if (item.deduplicate && [...previous.visible, ...previous.pending].some(value => value.key === notice.key)) return previous;
       if (previous.visible.some(value => value.key === notice.key)) return { ...previous, visible: previous.visible.map(value => value.key === notice.key ? item : value) };
       if (previous.pending.some(value => value.key === notice.key)) return { ...previous, pending: previous.pending.map(value => value.key === notice.key ? item : value) };
       if (previous.visible.length >= options.current.maxVisible) return { ...previous, pending: [...previous.pending, item] };

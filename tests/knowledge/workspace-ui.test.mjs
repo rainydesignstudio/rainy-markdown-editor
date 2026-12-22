@@ -37,6 +37,7 @@ async function fixture(name, props, { library, research, save } = {}) {
       if (id.endsWith('/SelectField')) return { SelectField: 'select-field' };
       if (id === 'react/jsx-runtime') return jsx;
       if (id === 'react-dom') return { createPortal(node, container) { portals.push(container); return node; } };
+      if (id.endsWith('/useAgentAccess')) return { useBlocked:()=>false };
       if (id.endsWith('/UILocaleProvider')) return { useUITranslation: () => ({ t }), useUILocale: () => ({ locale: 'en-US' }) };
       if (id.endsWith('/useKnowledgeLibrary')) return { useKnowledgeLibrary: () => library };
       if (id.endsWith('/productMessages')) return { productErrorMessage };

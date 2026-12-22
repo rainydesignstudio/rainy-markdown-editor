@@ -18,6 +18,7 @@ import { useSourcePreferences } from '../../hooks/useSourcePreferences';
 import { useSourceLineNumbers } from '../../hooks/useSourceLineNumbers';
 import { SnippetTextarea } from '../content/SnippetTextarea';
 import { PaneActions } from './PaneActions';
+import { useBlocked } from '../../hooks/useAgentAccess';
 import { InsertElementsMenu } from './InsertElementsMenu';
 import type { InlineFormat } from '../../lib/editor/inlineFormatting';
 import { IconButton } from '../global/IconButton';
@@ -99,6 +100,7 @@ export function SourcePanel({
   citationTools,
   citationStatus,
 }: Props) {
+  const agentBlocked = useBlocked();
   const { t } = useUITranslation('editor');
   const { preferences } = usePreviewPreferences();
   const dirtyRef = useRef(article.dirty); dirtyRef.current = article.dirty;
@@ -181,7 +183,7 @@ export function SourcePanel({
       toggleLineNumbers();
     }}>
       <div className="panel-header source-panel-header">
-        <InformationButton icon={<InformationIcon />} title={fileName} subtitle={t('editor:source.info')} onClick={onOpenInfo} disabled={!directory || readOnly || mediaBusy || parsed.diagnostics.some((item) => item.level === 'error')} />
+        <InformationButton icon={<InformationIcon />} title={fileName} subtitle={t('editor:source.info')} onClick={onOpenInfo} disabledReason={agentBlocked?'agent':undefined} disabled={!directory || readOnly && !agentBlocked || mediaBusy || parsed.diagnostics.some((item) => item.level === 'error')} />
         <PaneActions label={t('editor:source.actions')}>
           <input ref={imagePickerRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif" multiple hidden onChange={handleImageFiles} />
           <IconButton tooltip={t('editor:source.wrapToggle')} menuLabel={t('editor:source.wordWrap')} shortcut="⌥ Z / Alt Z" aria-pressed={sourcePreferences.wrap} onClick={() => toggleSourcePreference('wrap')} icon="wrap" />
@@ -190,6 +192,7 @@ export function SourcePanel({
           <IconButton menuLabel={t('editor:source.findLabel')} shortcut="⌘ F / Ctrl F" tooltip={t('editor:source.find')} icon="search" onClick={() => openFindRef.current?.()} />
           {citationTools}
           <InsertElementsMenu
+            readOnlyReason={agentBlocked && !mediaBusy && !parsed.diagnostics.some(item => item.level === 'error') ? t('messages:agent.blocked') : undefined}
             disabled={readOnly || mediaBusy || parsed.diagnostics.some(item => item.level === 'error')}
             readOnly={readOnly}
             onOpenSnippetPicker={() => openPickerRef.current?.()}
@@ -213,7 +216,8 @@ export function SourcePanel({
         formatSelectionRef={formatSelectionRef}
         onChange={onChangeBody}
         onSnippetInserted={onSnippetInserted}
-        disabled={mediaBusy || readOnly || parsed.diagnostics.some((item) => item.level === 'error')}
+        readOnly={readOnly}
+        disabled={mediaBusy || parsed.diagnostics.some((item) => item.level === 'error')}
         onImportFiles={onImportFiles}
         onPasteConflict={onPasteConflict}
         showLineNumbers={showLineNumbers}

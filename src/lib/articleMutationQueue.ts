@@ -12,6 +12,7 @@ type DeleteToken = {
 
 export function createArticleMutationQueue() {
   let pending: Promise<unknown> = Promise.resolve();
+  let outstanding = 0;
   let nextRootId = 1;
   const rootIds = new WeakMap<object, number>();
   const generations = new Map<string, number>();
@@ -30,10 +31,14 @@ export function createArticleMutationQueue() {
 
   return {
     run<T>(operation: () => T | Promise<T>): Promise<T> {
+      outstanding++;
       const result = pending.then(operation, operation);
-      pending = result.then(() => undefined, () => undefined);
+      const finish = () => { outstanding--; };
+      pending = result.then(finish, finish);
       return result;
     },
+
+    busy: () => outstanding > 0 || deleting.size > 0,
 
     openDocument(root: object | null, articleId: string): ArticleDocumentToken | null {
       const key = scopeKey(root, articleId);

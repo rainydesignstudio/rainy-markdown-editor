@@ -37,6 +37,18 @@ To customize it, edit the standards name and sources, then add matching rules or
 
 Inspect actual sources and algorithm versions in Settings → Local directory → Validation and processing. Normal sources, legacy fallbacks and failures are identified in place; ordinary loading does not trigger a notification.
 
+<a name="doc-agent-storage"></a>
+
+### Local operations and rendering
+
+CLI and MCP isolate configuration by library identity. Checks use effective declarations, source structure and local references. Node never executes a library renderer. Invalid configuration prevents writes while original text remains readable. `article_check` reports `partial` and `notRun` for the remaining browser steps. Check source, theme snapshot, checkpoint, monthly index and rendering separately. For `render: pending`, keep old dependencies and regenerate a matching record in the browser after checking content and theme. Check `index: failed` before repair. If an earlier request reports both `SOURCE_CHANGED` and `INDEX_MISMATCH`, check later writes and checkpoints first. Repair only the affected month after confirming a current index fault and obtaining fresh write access. Do not rewrite the source.
+
+Only an explicitly linked local server verifies the directory by placing a temporary random `.rainy-verify-*` file at the library root and removing it after proof. Session and request records stay outside the library. See [handoff](AGENT-GUIDE.md#doc-agent-tools). Ordinary setup, static hosting and existing libraries need no migration.
+
+**Verify a write.** Read `source`, `theme`, `protection` and `checkpoint`, `index`, `render` and `handback` separately. `preserved` means the theme was kept. A mismatched render is `stale` and an unproduced one is `pending`. Both require browser checks and neither alone implies source failure. Issues retain sanitized `stage/code/reason` and `nextAction`. Stopping writes and restoring editor access are distinct steps.
+
+Call `operation_inspect` on the same library with `requestId` and optionally the original `digest`. Compare the first receipt in `initial` with read-only `verification` and `currentPhase`. Preserve existing data and initial evidence if identity changes, a later version appears or evidence is incomplete. Never rewrite the draft or duplicate a checkpoint to verify a prior operation. Records stay outside the library. Article formats, history and existing rendering dependencies remain intact.
+
 <a name="doc-policy-responsibilities"></a>
 
 ## Configuration selection and responsibilities

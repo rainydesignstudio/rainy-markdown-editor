@@ -20,8 +20,8 @@ function findOption(items: readonly SelectItem[], value: string, path: string[] 
 }
 
 /** One value model; the popup chooses its presentation once per opening. */
-export function SelectField({ label, value, options, onChange, disabled = false, className = '', name, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value' | 'onChange' | 'children'> & {
-  label: string; value: string | number; options: readonly SelectItem[]; onChange: (value: string) => void;
+export function SelectField({ label, value, options, onChange, disabled = false, disabledReason, className = '', name, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value' | 'onChange' | 'children'> & {
+  disabledReason?: 'agent'; label: string; value: string | number; options: readonly SelectItem[]; onChange: (value: string) => void;
 }) {
   const { t } = useUITranslation('common');
   const id = useId();
@@ -93,8 +93,8 @@ export function SelectField({ label, value, options, onChange, disabled = false,
     ? <div key={item.id} role="none"><PanelHeading variant="choice" title={item.label} icon={item.icon} role="treeitem" aria-level={depth} expanded={mode === 'fold' && expanded.includes(item.id)} aria-controls={`${id}-${item.id}`} disabled={parentDisabled || item.disabled} tabIndex={-1} data-choice-row data-choice-key={item.id} data-choice-parent={parent} data-choice-label={item.label} className="aria-[level=2]:pl-8 aria-[level=3]:pl-14 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => enter(item, ancestors)}><span className="shrink-0 text-faint">{item.detail}</span>{item.status}</PanelHeading>{mode === 'fold' && expanded.includes(item.id) && depth < 3 ? <div role="group" id={`${id}-${item.id}`}>{renderItems(item.children, depth + 1, item.id, parentDisabled || item.disabled, [...ancestors, item.id])}</div> : null}</div>
     : <button key={String(item.value)} type="button" role="treeitem" aria-level={depth} aria-selected={String(value) === String(item.value)} disabled={parentDisabled || item.disabled} tabIndex={-1} data-choice-row data-choice-key={String(item.value)} data-choice-parent={parent} data-choice-label={item.label} className="flex min-h-9 w-full min-w-0 items-start gap-2 rounded-md px-2 py-2 text-left text-xs hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-accent aria-selected:bg-accent-soft aria-selected:text-accent-text aria-[level=2]:pl-8 aria-[level=3]:pl-14 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { if (String(item.value) !== String(value)) onChange(String(item.value)); setOpen(false); }}>{item.icon}<span className="min-w-0 flex-1"><span className="block wrap-anywhere">{item.label}</span>{item.description ? <span className="mt-1 block wrap-anywhere text-faint">{item.description}</span> : null}</span>{item.detail ? <span className="shrink-0 text-faint">{item.detail}</span> : null}{item.tag}{item.status}<span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">{String(value) === String(item.value) ? <ContentIcon name="check" /> : null}</span></button>);
   return <>
-    {name ? <input type="hidden" name={name} value={String(value)} disabled={disabled} /> : null}
-    <IconPopover label={disabled && selected ? `${label}: ${selected.option.label}` : label} tooltip={props.title ?? label} kind="dialog" triggerVariant="field" open={open} disabled={disabled} onToggle={toggle} onClose={() => setOpen(false)} onMeasure={measure} onKeyDown={keyDown}
+    {name ? <input type="hidden" name={name} value={String(value)} disabled={disabled || !!disabledReason} /> : null}
+    <IconPopover disabledReason={disabledReason} label={disabled && selected ? `${label}: ${selected.option.label}` : label} tooltip={props.title ?? label} kind="dialog" triggerVariant="field" open={open} disabled={disabled} onToggle={toggle} onClose={() => setOpen(false)} onMeasure={measure} onKeyDown={keyDown}
       triggerProps={{ ...props, className, onKeyDown: event => { props.onKeyDown?.(event); if (!event.defaultPrevented && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); if (!open) toggle(); } } }}
       icon="chevronDown"
       triggerChildren={<>{selected?.option.icon}<span className="min-w-0 flex-1 truncate">{selected?.option.label ?? label}</span></>}>

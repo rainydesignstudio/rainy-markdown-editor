@@ -19,7 +19,7 @@ function callback(name, context) {
   }
   visit(tree); assert.ok(initializer, name);
   const code = ts.transpileModule('globalThis.action = ' + initializer.getText(tree), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  const sandbox = { ...context }; vm.runInNewContext(code, sandbox); return sandbox.action;
+  const sandbox = { articleBlocked:()=>false, savedBase: (_root, target) => target, assertArticleBase: async () => {}, ...context }; vm.runInNewContext(code, sandbox); return sandbox.action;
 }
 
 test('a folder-only edit is an unsaved article change, including after a source save; reverting it clears the change', () => {

@@ -1,4 +1,51 @@
 {
+  "agent": {
+    "request": "请求接手",
+    "draining": "Agent 接手中，请稍等",
+    "active": "Agent 编辑中",
+    "reconnecting": "等待刷新续接",
+    "reviewHint": "请核对最近写入。选择「接回编辑」后，将重新读取资料库并同步。",
+    "returnFailed": "无法接回编辑。请检查本地服务连接及资料库读写权限。",
+    "syncHint": "正在核对各页面的文稿。若等待过久，请检查其他页面的连接和目录权限。",
+    "returning": "正在同步最新内容",
+    "review": "待核对",
+    "take": "接回编辑",
+    "inspect": "查看请求",
+    "confirm": "{{agent}} 请求接手编辑",
+    "resolve": "处理草稿",
+    "save": "保存并交接",
+    "allow": "允许接手",
+    "draft": "有未保存的内容，请先处理。",
+    "reason": "接手期间文章只读，你仍可以查看文章和整理独立资料。",
+    "retry": "请检查连接、草稿和正在进行的任务后重试。",
+    "paused": "联动期间暂时停用，接回后按原设置恢复。",
+    "library": "资料库",
+    "scopeLabel": "接手范围",
+    "scope": {
+      "once": "单次写入",
+      "task": "连续任务 · {{count}} 步",
+      "hold": "保持接手",
+      "legacy": "手动交还"
+    },
+    "operations": {
+      "article_create": "新建文章",
+      "article_update": "修改文章",
+      "history_checkpoint": "建立保护点",
+      "index_repair": "修复月索引"
+    },
+    "explain": {
+      "once": "本库一次写入，完成核对后自动交还。",
+      "task": "仅按下列顺序执行，最后一步完成后自动交还。",
+      "hold": "允许在本库连续写入，直到主动交还或你接回。仅在你明确要求时允许。",
+      "legacy": "当前工具需显式交还。"
+    },
+    "allowHold": "允许保持接手",
+    "elapsed": "接手时长",
+    "lastWrite": "最近写入",
+    "noWrite": "尚未写入",
+    "unknown": "待核对",
+    "notStarted": "尚未开始"
+  },
   "brand": {
     "workspace": "文稿工作台",
     "name": "RAINY DESIGN"

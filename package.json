@@ -1,9 +1,12 @@
 {
   "name": "rainy-markdown-editor",
-  "version": "0.4.1+patch.2",
+  "version": "0.4.2",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
+    "preagent:build": "node scripts/generate-format-assets.mjs",
+    "agent:build": "node scripts/build-agent.mjs",
+    "rainy": "node dist/rainy.mjs",
     "dev": "next dev --webpack -p 3500",
     "predev": "node scripts/generate-format-assets.mjs",
     "prebuild": "node scripts/generate-tailwind-assets.mjs && node scripts/generate-format-assets.mjs && node scripts/generate-library-assets.mjs",
@@ -52,6 +55,7 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@tailwindcss/postcss": "4.3.3",
     "@types/d3-drag": "3.0.7",
     "@types/d3-force": "3.0.10",

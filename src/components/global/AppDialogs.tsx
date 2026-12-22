@@ -134,6 +134,7 @@ export function AppDialogs() {
         source={controller.parsed.body}
         media={controller.articleMediaContext}
         busy={mediaOperation !== null || historyBusy || editorWorkspaceBusy}
+        disabledReason={controller.agentReadOnly ? 'agent' : undefined}
         blockedReason={controller.currentArticleIsArchived ? t("messages:uiFeedback.themeArchived") : controller.parsed.diagnostics.some(item => item.level === 'error') ? t("messages:uiFeedback.themeRepairMetadata") : !article.themeValid && article.folder ? t("messages:uiFeedback.themeRepairSnapshot") : ''}
         issue={controller.status.tone === 'error' ? controller.status.label : ''}
         onClose={() => controller.setShowThemeDialog(false)}

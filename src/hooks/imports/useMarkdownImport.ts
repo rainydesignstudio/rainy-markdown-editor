@@ -21,6 +21,7 @@ type Request = { id: number; root: FileSystemDirectoryHandle; session: number; c
 export type PendingMarkdownImport = { root: FileSystemDirectoryHandle; session: number; source: ReadonlyImportSource | null; task: ImportTask; taskSaved: boolean; choiceId?:string; recordIssue?:ProductMessageFields|{message:string}; issues?:Array<ProductMessageFields|{message:string}> };
 type Bridge = {
   root: FileSystemDirectoryHandle | null; session: number;
+  readOnly?: boolean;
   isCurrent: (root: FileSystemDirectoryHandle, session: number) => boolean;
   protect: (action: { label: string; run: () => void | Promise<void> }) => void;
   queue: ReturnType<typeof createArticleMutationQueue>;
@@ -69,7 +70,7 @@ export function useMarkdownImport(bridge: Bridge) {
   useEffect(() => { if (bridge.root) publishResourceTasks(bridge.root, pending.filter(item => alive(item)).map(item => item.task), false); }, [pending, bridge.root, bridge.session]);
   useEffect(() => () => { running.current?.abort.abort(new ProductError('imports.changed')); running.current = null; }, [bridge.root, bridge.session]);
   useEffect(() => {
-    if (running.current) return;
+    if (bridge.readOnly || running.current) return;
     const job = pending.find(item => item.source && item.taskSaved && item.task.state === 'pending' && alive(item));
     if (!job) return;
     const active = { id: job.task.id, abort: new AbortController() }; running.current = active;
@@ -84,11 +85,12 @@ export function useMarkdownImport(bridge: Bridge) {
       latest.current.onTaskFinished(job.root);
     }).catch(error => { if (alive(job)) latest.current.setStatus({ label: productText('imports.resourcesFailed', { cause: productCause(error) }), tone: 'error' }); })
       .finally(() => { if (running.current === active) { running.current = null; setPending(items => [...items]); } });
-  }, [pending, bridge.root, bridge.session]);
+  }, [pending, bridge.root, bridge.session, bridge.readOnly]);
   const updateRequest=(id:number,change:(value:Request)=>Request)=>{
     const value=requestRef.current;if(value?.id===id&&alive(value))replace(change(value));
   };
   const ensureRequest=()=>{
+    if(latest.current.readOnly)return null;
     const value=requestRef.current;
     if(value&&alive(value))return value;
     if(!latest.current.root)return null;
@@ -153,12 +155,13 @@ export function useMarkdownImport(bridge: Bridge) {
   const clearChoices=()=>{const current=requestRef.current;if(current&&!busyRef.current)updateRequest(current.id,value=>({...value,choices:[],attempted:false}));};
   const setThemeId=(themeId:string)=>{const current=requestRef.current;if(current&&!busyRef.current)updateRequest(current.id,value=>({...value,themeId}));};
   const confirm=async(theme:ThemeConfig)=>{
+    if(latest.current.readOnly)return;
     const current=requestRef.current;if(!current||busyRef.current)return;
     const choices=current.choices.filter(item=>item.state==='ready'&&item.source);if(!choices.length)return;
     const selectedTheme=structuredClone(theme),formatId=getFormatSnapshot().id,folderNames=new Map<string,Set<string>>();
     updateRequest(current.id,value=>({...value,attempted:true}));
     setSelectedTaskId(null);
-    const scopeCurrent=()=>alive(current)&&requestRef.current?.id===current.id&&getFormatSnapshot().id===formatId;
+    const scopeCurrent=()=>!latest.current.readOnly&&alive(current)&&requestRef.current?.id===current.id&&getFormatSnapshot().id===formatId;
     busyRef.current=true;creatingRef.current=true;cancelBatchRef.current=false;batchTasksRef.current=new Set();setBusy(true);setPhase('creating');
     const summary={total:choices.length,created:0,failed:0,skipped:0,stopped:false};setBatchSummary(summary);
     let warnings=false;
@@ -197,7 +200,7 @@ export function useMarkdownImport(bridge: Bridge) {
   };
   const openTasks=(articleId?:string)=>{const current=ensureRequest();if(!current)return;setSelectedTaskId(articleId?pendingRef.current.find(item=>alive(item)&&item.task.target.articleId===articleId)?.task.id??null:null);setTasksOpen(true);};
   const taskAction = async (id: string, action: (job: PendingMarkdownImport) => Promise<void>) => {
-    const job = pendingRef.current.find(item => item.task.id === id && alive(item)); if (!job || taskBusyRef.current) return;
+    const job = pendingRef.current.find(item => item.task.id === id && alive(item)); if (!job || taskBusyRef.current || latest.current.readOnly) return;
     taskBusyRef.current = true; setTaskBusy(true); setTaskIssues([]);
     try { await action(job); } catch (error) { if (alive(job)) setTaskIssues([productErrorMessage(error)]); }
     finally { taskBusyRef.current = false; setTaskBusy(false); }
@@ -274,7 +277,7 @@ export function useMarkdownImport(bridge: Bridge) {
     })});
   };
   const isOpen=Boolean(tasksOpen&&request&&request.root===bridge.root&&request.session===bridge.session);
-  return {request,busy,phase,batchSummary,pending:pending.filter(item=>alive(item)),setPending,close,chooseFile,dropFiles,chooseDirectory,removeChoice,clearChoices,setThemeId,confirm,cancelBatch,openTask,isOpen,
+  return {resourcesActive:()=>Boolean(running.current || taskBusyRef.current || busyRef.current || creatingRef.current),request,busy,phase,batchSummary,pending:pending.filter(item=>alive(item)),setPending,close,chooseFile,dropFiles,chooseDirectory,removeChoice,clearChoices,setThemeId,confirm,cancelBatch,openTask,isOpen,
     open:()=>open('local'),openKnowledge:(path:string,sourceId:string)=>open('knowledge',path,sourceId),
     tasksOpen:isOpen,selectedTaskId,setSelectedTaskId,taskBusy,taskIssues,openTasks,closeTasks:close,retryTask,chooseTaskSource,chooseTaskDirectory,replaceResource,
     pauseTask:(id:string)=>stopTask(id,false),cancelTask:(id:string)=>stopTask(id,true),cancelArticle,

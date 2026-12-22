@@ -1,3 +1,4 @@
+import {articleBlocked} from '../src/core/browserLink.ts';
 import * as productMessages from '../src/lib/i18n/productMessages.ts';
 import { withUILocaleImports } from "./ui-locale-fixture.mjs";
 import test from 'node:test';
@@ -73,7 +74,7 @@ function themeChange({ fail = false, draft = false } = {}) {
   if (draft) { current.folder = null; current.month = null; }
   const updates = [], statuses = []; let checkpoints = 0, finishes = 0, hidden = false;
   const compiles = []; let previewRefreshes = 0;
-  const context = {
+  const context = { articleBlocked,
     capabilityAllowed: () => true,
     useCallback: fn => fn, directoryRef: { current: root }, articleRef: { current }, articleId: () => 'original', editorWorkspaceRef: { current: {} }, getArticleOrganization: () => ({ archived: false }),
     parseArticle, updateFrontMatter, setStatus: v => statuses.push(v), setShowThemeDialog: () => { hidden = true; },
@@ -168,7 +169,7 @@ test('theme library forks a saved article with its current source and the select
   const current = { source: '# 尚未保存的修改', month: stored.month, folder: stored.folder };
   const root = {};
   const updates = [], navigation = [];
-  const context = {
+  const context = { articleBlocked,
     capabilityAllowed: () => true,
     useCallback: fn => fn,
     directoryRef: { current: root }, documentTokenRef: { current: { root } }, articleRef: { current },

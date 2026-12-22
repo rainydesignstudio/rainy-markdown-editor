@@ -23,13 +23,49 @@ This guide does not depend on the maintainer's absolute paths, private knowledge
 
 README.md, AGENT-GUIDE.md, THEME.md and FORMAT.md are ongoing references for library operations. Select the matching language manuals for the actual app version; an earlier reading, old excerpts or conversation memory does not waive later consultation.
 
-- For everyday writing or management that needs operational details, first search these four manuals for task keywords, then read the complete matching sections and related constraints. Expand the reading scope when information is insufficient.
+- Check [local tools](#doc-agent-tools) for routine tasks. When tools are absent or more details are needed, search these four manuals for task keywords, then read the complete matching sections and related constraints. Expand the reading scope when information is insufficient.
 - Before each start or resumption of a format-area customization, modification or repair task, read FORMAT.md in full, together with the complete corresponding execution modules in this guide and related documentation.
 - Before each start or resumption of editor-theme, article-theme, snippet or starter-template customization or repair, read THEME.md in full, together with the complete corresponding tutorial and verification requirements. Also read FORMAT.md in full when format or rendering contracts are involved.
 - Finish required reading before deciding the technical approach or writing files. Recheck and reread relevant documentation when the target, rendering route or manual version changes. Summaries and keyword-match lines do not replace a required full reading.
 - Perform library operations through documented file contracts or application entries; no additional CLI is required. Investigate implementation selectively only when the manuals cannot answer or diagnosis requires it, distinguishing documented contracts, actual capabilities and unresolved gaps.
 
 Authorization, browser prerequisites and verification requirements remain governed by their corresponding sections; follow [human-facing interaction output](#doc-human-output) when communicating with users.
+
+<a name="doc-agent-tools"></a>
+
+### MCP and CLI for an existing library
+
+Prefer a matching MCP connection, then the CLI, then local manuals. Verify the tool version, `capabilities` identity, permissions, target library and format. Use effective results for supported routine steps and fetch chapters for gaps. Stop affected writes on denial, disconnection or conflict. Never switch interfaces to override a refusal. Required reading still applies to customization, repairs and setup. Reuse known local copies. Before downloading ask for consent with the official source and full destination outside the library. Keep the repository layout. Offer local deployment only once at first access in a new session, honor existing choices and continue authorized work while waiting.
+
+**Setup.** Use the matching checkout with Node.js 22.18 or newer. Run `npm ci` then `npm run agent:build` in the project. Ordinary read-only tools work without a browser. `node dist/rainy.mjs --help` lists arguments. Substitute authorized absolute paths below. Run the tools and service as the same OS user with the same state directory.
+
+```bash
+node dist/rainy.mjs --version
+node dist/rainy.mjs --library "/absolute/library" --json capabilities
+node dist/rainy.mjs --library "/absolute/library" article list --limit 5
+node dist/rainy.mjs help --topic article --section doc-agent-tools --lang en-US
+```
+
+**MCP.** Register a trusted local stdio server with command `node` and arguments `["/absolute/project/dist/rainy.mjs","mcp","--library","/absolute/library","--lang","en-US"]`. Bind one library per server. For authorized writes append `--allow-write` at startup, reconnect and recheck capabilities. Stdout carries protocol traffic only. Read `rainy://library/capabilities` or `rainy://manual/overview`. Use `help` with `topic` set to `article`, `format`, `theme`, `overview` or `recovery`, then choose a `section` from `sections`. CLI uses spaces in place of tool-name underscores and `--request-id` for `requestId`. Supply `--allow-write` on every mutating command. For long bodies pass `--body -` and pipe stdin.
+
+**Linked handoff.** Run `npm run build` and start with `RAINY_LINK_LIBRARY="/absolute/library" npm start -- --port 3500`. Open `http://127.0.0.1:3500/` and authorize that directory in the browser. Account for any unpaired writers first. Hosted and ordinary static pages never link automatically. Reads, checks and previews need no handoff.
+
+1. Find an article with `article_list` and `query`. Pass its `id` to `article_read`. `start` is one-based and `limit` is at most 500. Use `section` for a unique heading, or `full` alone for the original with metadata. Preview a single exact `find` and `replace` with `article_diff`. `body` replaces the entire body. Never send a partial page as the body.
+2. Call `session_acquire` with optional `agent`. Keep the returned `session` private to the task, out of articles, logs and reports. Each paired page settles drafts and outstanding writes and approves. Require `session_status.phase` to reach `active`. Linked timers pause and restart at their original intervals after return and disk verification. Switching libraries preserves an active grant on the original. Other libraries remain independent.
+3. Call `article_create` with `session`, a unique `requestId`, `title` and `body`. For `article_update` use `session`, `requestId`, `id`, current `revision` and the edit, optionally `metadata` containing `title`, `description`, `author` or `categories`. A real change first creates a protected manual version. Use `history_checkpoint` with the same identity fields for a separate checkpoint, and `history_list` by `id`. Verify each layer. `article_check` is static. See [rendering limits](FORMAT.md#doc-agent-storage) for `partial`.
+4. After interruption, inspect `operation_inspect` and disk before retrying. Use identical IDs and arguments. Replay never repeats effects or renews access. Changed arguments are refused. Old grants cannot initiate writes. Stop on `review`. Preserve both sides and reread on `CONFLICT`. For an index failure alone obtain a fresh grant, then use a new request ID with `index_repair` and `month` (YYYY-MM). CLI exits 0 for success, 2 for partial, unknown or review, and 1 for errors. Consult [receipt fields](FORMAT.md#doc-agent-storage).
+
+**Choose the scope.** Read `capabilities.handoff.scopes`. When absent, release explicitly under the older protocol. Never assume automatic handback. Supply `scope` to MCP or `--scope` to the CLI. Verify the same library, grant generation, target and base revision for each write.
+
+- `once` (default) ends after one operation, including its checkpoint, commit and readback. An unchanged result also ends it. A separate checkpoint or index repair counts as one operation.
+- `task` requires an ordered `plan`. CLI accepts a JSON array via `--plan`. Example `[{"requestId":"a1","action":"article_update","target":"2026-12/Note"},{"requestId":"a2","action":"index_repair","target":"2026-12"}]`. Declare 1–100 steps with unique unused request IDs. Use the article ID for updates and checkpoints, the exact title for creation, or the month for repair. Run steps in order. Unchanged counts once. The last step returns control. Out-of-order, changed or unauthorized requests do not advance the plan. Accepted failure or partial success stops subsequent steps and retains completed work.
+- `hold` requires a direct user request and scope confirmation before passing `confirmHold: true` (CLI `--confirm-hold`). Unless expressly held, check status and use `session_release` if still authorized before stopping early, waiting for input or replying, even without a write. MCP attempts handback at disconnect. One CLI command exiting does not end the task.
+
+When the last linked page leaves normally, `reconnecting` pauses new writes. Only a reload of that tab within 15 seconds can resume after verifying the same service, library, read/write access and grant generation. Scope, completed steps, expiry and last write stay unchanged. Wait for `session_status` to confirm `active` for that generation. Inspect outstanding requests without replaying writes. A new page cannot resume the grant.
+
+Manual takeback has priority. All linked pages must approve. During `returning` wait for synchronization. Only `idle` means complete. Linked timers restart at their original intervals. Stop and review after 15 seconds of link loss, 30 minutes without a write, lost permission or uncertain results. Reconnecting cannot restore old rights. Reads, previews and heartbeats do not renew grants. Keep `RAINY_STATE_HOME` outside the library. It defaults to `.rainy-editor` under the user's home.
+
+**Standalone handoff.** Only after settling drafts and stopping every other writer, use `exclusive: true` on `session_acquire` (CLI `--exclusive`). The tool disables and verifies both timers. Leave them off at handback. If unsure, stay read-only. Standalone and manual-only work follow [the rules below](#doc-agent-write-handoff).
 
 <a name="doc-agent-runtime"></a>
 
@@ -61,7 +97,7 @@ Reuse existing valid installation, grants, library and tutorial choices. Verify 
 
 ### Agent takeover of saving and snapshots
 
-Apply to Agent writes, recovery and cold-start continuation in new/existing libraries; read-only review does not change settings. Confirm authorization, current library/article identities, unsaved browser drafts and other writers; handle/preserve drafts and let already-started saves/snapshots finish. Unknown write state requires read-only inspection before overwrite.
+These switch rules apply to standalone and manual-only writes. Linked timers follow [local tools](#doc-agent-tools). Read-only review does not change settings. Confirm authorization, current library/article identities, unsaved browser drafts and other writers; handle/preserve drafts and let already-started saves/snapshots finish. Unknown write state requires read-only inspection before overwrite.
 
 1. Before taking over, turn off Auto-save and history snapshots under Settings → Auto-save, save settings and verify adoption. Leave Article trash unchanged and retain intervals, snapshot limits and other preferences. The guide's Agent off defaults do not replace this check, including existing libraries. For a new library, check after initialization and before subsequent Agent writes.
 2. Disk values must be settings.json autoSave.enabled=false and autoSnapshot.enabled=false. External edits retain the existing structure/other fields, then require safe reload/adoption by open pages; file changes alone do not establish stopped React timers. Do not discard unsaved user drafts to refresh. Without permission or verified stopped automatic work, pause conflicting writes and report the missing condition.
@@ -169,6 +205,8 @@ Release walkthrough: project `0.4.0.0` / app `0.4.0`, tutorial version 1. The [r
 <a name="doc-browser-gate"></a>
 
 ## Prerequisite: a controllable desktop browser
+
+This check applies to workspace installation, setup and browser operations. For an existing library, follow [local tool setup and handback](#doc-agent-tools). Read-only queries need no browser. Linked writes still require approval in the paired workspace.
 
 **Before installing dependencies, building or starting**, explain and verify that the user can provide an external desktop browser this Agent conversation can actually control, with `showDirectoryPicker` and local-directory read/write support. Obtain browser-control authorization; reuse a valid existing grant. Do not substitute a built-in browser in this workflow.
 

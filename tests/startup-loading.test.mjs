@@ -13,7 +13,7 @@ async function directoryLoad(duringLoad = () => {}, { successful = false, keepRo
   const start = source.indexOf('  const openAuthorizedDirectory = useCallback(');
   const end = source.indexOf('\n\n  const rememberAuthorizedDirectory', start);
   const root = { name: 'startup-test' }, statuses = [], states = [], appearance = [], navigation = [], preferredModes = [];
-  const context = { ...productMessages, Error, manualLibraryLoad: { current: null },
+  const context = { connectLibrary:async()=>{}, leaveLibrary:()=>{}, articleBlocked:()=>false, ...productMessages, Error, manualLibraryLoad: { current: null },
     useCallback: callback => callback, beginFontLoad: async () => true, view: 'articles', resumeIntentRef: { current: { active: false } }, routePathRef: { current: '/articles' }, applyStoredArticle() {}, notifyToast() {},
     directorySelectionRef: { current: 1 }, directoryRef: { current: root },
     articleListAbortRef: { current: null }, historyBaselineRef: { current: null },

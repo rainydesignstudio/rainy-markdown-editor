@@ -42,7 +42,7 @@ async function replaceFile(root: FileSystemDirectoryHandle, content: string, exp
   }
 }
 
-async function readDocument(root: FileSystemDirectoryHandle): Promise<SettingsDocument> {
+async function readDocument(root: FileSystemDirectoryHandle, migrate = true): Promise<SettingsDocument> {
   const rawContent = await textFile(root, SETTINGS_FILE);
   const parsed = rawContent === null ? null : JSON.parse(rawContent);
   if (rawContent !== null && (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))) throw new ProductError("articleSettings.theTopLevelOfSettingsJsonMustBeAnObject");
@@ -68,7 +68,7 @@ async function readDocument(root: FileSystemDirectoryHandle): Promise<SettingsDo
       if (legacy.version === 1) legacyAppearance = legacy.appearance;
     }
     // Validated old files are retained as recovery copies. Future reads use only settings.json.
-    if (rawContent !== null || legacyRaw !== null) {
+    if (migrate && (rawContent !== null || legacyRaw !== null)) {
       const migrated: SettingsDocument = { settings, workspace, fileExists: true, rawContent, workspaceExists, workspaceRaw: JSON.stringify(workspace), legacyAppearance };
       const content = contentOf(migrated);
       await replaceFile(root, content, rawContent);
@@ -77,6 +77,9 @@ async function readDocument(root: FileSystemDirectoryHandle): Promise<SettingsDo
   }
   return { settings, workspace, fileExists: rawContent !== null, rawContent, workspaceExists, workspaceRaw: workspaceExists ? JSON.stringify(workspace) : null, legacyAppearance };
 }
+
+/** Inspection must never trigger a legacy migration. */
+export function inspectSettings(root: FileSystemDirectoryHandle) { return readDocument(root, false); }
 
 export function loadSettingsDocument(root: FileSystemDirectoryHandle): Promise<SettingsDocument> {
   const active = loading.get(root);

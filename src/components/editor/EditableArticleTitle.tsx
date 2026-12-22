@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useUITranslation } from '../global/UILocaleProvider';
 import { ContentIcon } from '../global/ContentIcon';
 
-export function EditableArticleTitle({ value, onChange, disabled = false }: { value: string; onChange: (value: string) => void; disabled?: boolean }) {
+export function EditableArticleTitle({ value, onChange, disabled = false, disabledReason }: { disabledReason?:'agent';value: string; onChange: (value: string) => void; disabled?: boolean }) {
   const { t } = useUITranslation('editor');
   const [editing, setEditing] = useState(false);
   const original = useRef(value), input = useRef<HTMLTextAreaElement | null>(null);
   const cancelling = useRef(false);
   useEffect(() => { if (editing) input.current?.focus(); }, [editing]);
-  useEffect(() => { if (disabled) setEditing(false); }, [disabled]);
+  useEffect(() => { if (disabled || disabledReason) setEditing(false); }, [disabled,disabledReason]);
   const finish = (commit: boolean) => {
     cancelling.current = !commit;
     onChange(commit && value.trim() ? value.trim() : original.current);
@@ -22,7 +22,7 @@ export function EditableArticleTitle({ value, onChange, disabled = false }: { va
       onKeyDown={event => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(event.key === 'Enter'); }
-      }} /> : <button className="title-trigger max-w-full font-heading" type="button" data-tooltip={t('title.change')} aria-label={t('title.edit')} disabled={disabled} onClick={() => { original.current = value; cancelling.current = false; setEditing(true); }}>
+      }} /> : <button className="title-trigger max-w-full font-heading" type="button" data-tooltip={t('title.change')} aria-label={t('title.edit')} disabled={disabled} aria-disabled={!!disabledReason||undefined} data-disabled-reason={!disabled?disabledReason:undefined} onClick={() => { if(disabledReason)return;original.current = value; cancelling.current = false; setEditing(true); }}>
       <span>{value || t('dialogs:ui.unsavedManuscript')}</span><span className="title-edit-icon" aria-hidden="true"><ContentIcon name="edit" /></span>
     </button>}
   </div>;

@@ -595,7 +595,7 @@
   }
 
   .project-settings-menu > summary {
-    @apply flex min-h-8 min-w-max cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-xs text-faint;
+    @apply flex min-h-8 min-w-max cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:opacity-50 list-none items-center gap-1 rounded-md px-1.5 text-xs text-faint;
 
     @variant md {
       @apply grid size-7 min-w-0 place-items-center p-0;
@@ -684,7 +684,7 @@
   }
 
   .article-action-menu > summary {
-    @apply flex min-h-8 min-w-max cursor-pointer list-none items-center justify-center gap-1 rounded-md px-1.5 text-xs text-muted;
+    @apply flex min-h-8 min-w-max cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:opacity-50 list-none items-center justify-center gap-1 rounded-md px-1.5 text-xs text-muted;
 
     @variant md {
       @apply grid size-7 min-w-0 place-items-center p-0;

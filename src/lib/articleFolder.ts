@@ -1,6 +1,8 @@
 import { articleIdentityRename } from './articleIdentity';
 import { ProductError, productCause, productText } from './i18n/productMessages';
-import { getStoredArticleDirectory, indexEntry, readStoredArticleById, sanitizeFolderName } from './fileSystem';
+import { articleCommit } from '../core/articles';
+import type { StoredArticle } from './types';
+import { assertArticleBase, getStoredArticleDirectory, indexEntry, readStoredArticleById, sanitizeFolderName } from './fileSystem';
 import { contentHash } from './article-format/styles';
 import { queryDirectoryReadWritePermission } from './directoryBookmark';
 import { IMPORT_LIMITS, validateImportTask, type ImportTask } from './imports/model';
@@ -68,10 +70,16 @@ export function replaceArticleFolderIdentity(value: unknown, previous: string, n
 }
 
 /** Copy and verify before changing identities. The original is retired only after every reference commits. */
-export async function renameStoredArticleDirectory(root: FileSystemDirectoryHandle, month: string, folder: string, input: string,
-  options: { expectedSource: string; isCurrent: () => boolean; bookmarkStore?: ImportBookmarkStore }) {
+export function renameStoredArticleDirectory(root: FileSystemDirectoryHandle, month: string, folder: string, input: string,
+  options: { expectedSource: string; baseline?: StoredArticle; isCurrent: () => boolean; bookmarkStore?: ImportBookmarkStore }) {
+  return articleCommit(root, () => commitRename(root, month, folder, input, options));
+}
+
+async function commitRename(root: FileSystemDirectoryHandle, month: string, folder: string, input: string,
+  options: { expectedSource: string; baseline?: StoredArticle; isCurrent: () => boolean; bookmarkStore?: ImportBookmarkStore }) {
   const check = () => { if (!options.isCurrent()) throw new ProductError('articleFolder.changed'); };
   check();
+  if (options.baseline) await assertArticleBase(root, options.baseline);
   const nextFolder = normalizeArticleDirectoryName(input);
   const source = await getStoredArticleDirectory(root, month, folder, { requestPermission: false });
   const stored = await readStoredArticleById(root, month, folder);

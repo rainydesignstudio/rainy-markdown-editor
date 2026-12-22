@@ -64,6 +64,7 @@ export type EditorWorkspaceProps = {
   media: ArticleMediaContext | null;
   mediaBusy: boolean;
   readOnly: boolean;
+  clipboardReadOnly?: boolean;
 };
 
 export function EditorWorkspace({
@@ -104,6 +105,7 @@ export function EditorWorkspace({
   media,
   mediaBusy,
   readOnly,
+  clipboardReadOnly = readOnly,
 }: EditorWorkspaceProps) {
   const { t } = useUITranslation('editor');
   const layout = useResizableColumns();
@@ -228,7 +230,7 @@ export function EditorWorkspace({
             media={media}
             onPaste={onPaste}
             mediaBusy={mediaBusy}
-            readOnly={readOnly}
+            readOnly={clipboardReadOnly}
           />
         </div>
       </div>

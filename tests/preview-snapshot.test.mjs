@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { retainPreviewInput, refreshRetainedPreviewMedia } from '../src/lib/previewSnapshot.ts';
+import { clipboardSurface } from '../src/lib/article-format/preview.ts';
 import { nativeDarkRendition } from '../src/lib/article-format/nativeDark.ts';
 import { getFormatSnapshot } from '../src/lib/article-format/runtime.ts';
 
@@ -127,4 +128,18 @@ test('only an explicitly retained display can finish using its old immutable for
     await assert.rejects(nativeDarkRendition(root, '', snapshot, controller.signal, { retained: true }), /abort/i);
     assert.equal(removed.length, 1, 'stale and already-cancelled requests allocate no processing frame');
   } finally { globalThis.document = previous.document; globalThis.window = previous.window; globalThis.MutationObserver = previous.observer; }
+});
+
+test('clipboard receiver uses the light renderer paper without rewriting the payload or recoloring legacy templates', () => {
+  const normal = getFormatSnapshot();
+  const preview = normal.bundle.formatter.preview;
+  const body = {};
+  const light = { body, defaultView: { getComputedStyle(node) {
+    assert.equal(node, body);
+    return { backgroundColor: 'rgb(255, 250, 245)', color: 'rgb(31, 31, 31)' };
+  } } };
+  assert.deepEqual(clipboardSurface(normal, light), { backgroundColor: preview.light.background, color: preview.color, colorScheme: '' });
+  const owned = { ...normal, renderer: {} };
+  assert.deepEqual(clipboardSurface(owned, light), { backgroundColor: 'rgb(255, 250, 245)', color: 'rgb(31, 31, 31)', colorScheme: 'light' });
+  assert.deepEqual(clipboardSurface(owned, null), { backgroundColor: 'Canvas', color: 'CanvasText', colorScheme: 'light' });
 });

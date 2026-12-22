@@ -37,6 +37,18 @@ Agent执行任务前，按[持续查阅要求](AGENT-GUIDE.md#doc-manual-use)核
 
 “设置 → 本地目录 → 校验与算法”可就地查看实际来源和算法版本；正常来源、旧库回退及异常分别标明，不因每次载入自动弹通知。
 
+<a name="doc-agent-storage"></a>
+
+### 本机读写与渲染边界
+
+CLI 和 MCP 以资料库身份隔离配置。检查只读取有效声明、校验正文结构和本地引用。Node 不执行库内渲染包，遇坏配置停写，保留原稿读取入口。`article_check` 的 `partial` 和 `notRun` 表示还有浏览器步骤。保存原文、主题快照、保护点、月索引及渲染是不同结果。`render: pending` 时保留旧依赖，回浏览器核对正文及主题后再生成匹配的渲染记录。`index: failed` 时先复核。旧请求若同时出现 `SOURCE_CHANGED` 与 `INDEX_MISMATCH`，先查后续写入与保护点。仅在确认当前月索引损坏并重新取得写权后修复该月，不重写原稿。
+
+联动仅在明确指定的本机服务启用。证明同一目录时在库根短暂写入随机 `.rainy-verify-*` 文件，读回证明后清理。会话及请求记录在库外，详见[接手流程](AGENT-GUIDE.md#doc-agent-tools)。普通建库、静态部署及旧库无需迁移。
+
+**核对写入。** 回执按 `source`、`theme`、`protection` 与 `checkpoint`、`index`、`render`、`handback` 分报。保留原主题用 `preserved`。旧记录不匹配用 `stale`，未生成用 `pending`。二者均须在浏览器核对，不单独判为原稿失败。阶段错误保留脱敏的 `stage/code/reason` 与 `nextAction`。停止接单不等于已恢复编辑。
+
+用同库 `operation_inspect` 传 `requestId` 和可选的原 `digest`。对照 `initial` 首报、`verification` 当前只读核验和 `currentPhase`。身份变更、后来改稿或证据不足时保留原结论和磁盘，禁止自动覆盖或重复建保护点。状态记录留库外，既有文章格式、历史和渲染依赖保持。
+
 <a name="doc-policy-responsibilities"></a>
 
 ## 配置选择与职责

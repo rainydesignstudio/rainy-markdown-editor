@@ -2,10 +2,10 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-export function InformationButton({ icon, title, subtitle, className = '', ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
-  icon: ReactNode; title: ReactNode; subtitle: ReactNode;
+export function InformationButton({ icon, title, subtitle, className = '', disabledReason, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
+  disabledReason?: 'agent';icon: ReactNode; title: ReactNode; subtitle: ReactNode;
 }) {
-  return <button {...props} type="button" className={`information-button ${className}`}>
+  return <button {...props} aria-disabled={disabledReason ? true : props['aria-disabled']} data-disabled-reason={!props.disabled?disabledReason:undefined} onClick={disabledReason?undefined:props.onClick} type="button"  className={`information-button ${className}`}>
     <span className="information-badge" aria-hidden="true">{icon}</span>
     <span className="information-copy"><strong className="information-title">{title}</strong><small className="information-subtitle">{subtitle}</small></span>
   </button>;

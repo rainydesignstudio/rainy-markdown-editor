@@ -1,5 +1,6 @@
 'use client';
 
+import { useBlocked } from '../../hooks/useAgentAccess';
 import { feedbackNotice } from '../../lib/i18n/feedback';
 import { OperationFeedback } from '../global/OperationFeedback';
 import { ProductError, formatDiagnosticMessage, formatProductMessage, productCause, productDiagnosticReference, productJoin, productReference, productText, productErrorMessage, type ProductMessageInfo, type ProductMessageValue } from "../../lib/i18n/productMessages";
@@ -177,7 +178,8 @@ export function ThemePreview({ theme, source: explicitSource, className = 'theme
 export function ThemeLibrary({ root, themes: storedThemes, editorThemes = [], issues, currentTheme, defaultThemeId, currentArticleSaved, canApply: canApplyInput, isRootCurrent, onLibraryChange, onApply, onSetDefault }: ThemeLibraryProps) {
   const { t } = useUITranslation('themes');
   const themeCapability = useLibraryCapability('articleTheme');
-  const canApply = canApplyInput && themeCapability.enabled;
+  const protectedLibrary = useBlocked();
+  const canApply = !protectedLibrary && canApplyInput && themeCapability.enabled;
   const editingDrafts = useEditingDrafts();
   const themes = storedThemes;
   const defaultTheme = resolveDefaultArticleTheme(themes, defaultThemeId);
@@ -326,14 +328,14 @@ export function ThemeLibrary({ root, themes: storedThemes, editorThemes = [], is
   };
 
   const requestDelete = (theme: ThemeConfig) => {
-    if (!root || working || themes.length <= 1 || !isSessionCurrent(root)) return;
+    if (protectedLibrary || !root || working || themes.length <= 1 || !isSessionCurrent(root)) return;
     if (theme.id === defaultThemeId) { setNotice(productReference("themeLibrary.setAnotherThemeAsTheDefaultBeforeDeletingThisTheme")); return; }
     setDeleteError('');
     setDeleteTarget(theme);
   };
 
   const deleteTheme = async (theme: ThemeConfig) => {
-    if (!root || deletionRef.current || !isSessionCurrent(root)) return;
+    if (protectedLibrary || !root || deletionRef.current || !isSessionCurrent(root)) return;
     const operationRoot = root;
     const operation = {};
     deletionRef.current = operation;
@@ -455,12 +457,12 @@ export function ThemeLibrary({ root, themes: storedThemes, editorThemes = [], is
           <section id="theme-library-preview" className="flex min-h-0 min-w-0 flex-1 flex-col" aria-labelledby="theme-preview-title">
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 md:px-6">
               <div className="min-w-0"><h3 id="theme-preview-title" className="break-words font-heading text-xl font-semibold text-primary">{browsedTheme.name}</h3><p className="mt-1 text-xs text-faint">{t('themes:ui.fullTypographyPreview')} <span className="mx-2 text-line-strong" aria-hidden="true">/</span><span className="font-mono">v{browsedTheme.version}</span></p></div>
-              <ButtonBar label={t('themes:ui.themePreviewActions')}><PreviewModeSwitch dark={dark} onToggle={toggle} /><Button icon="info"  type="button" onClick={() => { setSelected(browsedTheme); setDeleteTarget(null); }} label={t('themes:ui.themeDetails')} /><Button icon="edit"  type="button" onClick={() => openStylebook(browsedTheme)} disabled={!root || working} label={t('themes:ui.editTheme')} /><Button icon="delete" variant="danger"  type="button" onClick={() => requestDelete(browsedTheme)} disabled={!root || working || themes.length <= 1 || browsedTheme.id === defaultThemeId} title={browsedTheme.id === defaultThemeId ? t('themes:ui.chooseAnotherDefaultThemeFirst') : undefined} label={t('themes:ui.deleteTheme')} /></ButtonBar>
+              <ButtonBar label={t('themes:ui.themePreviewActions')}><PreviewModeSwitch dark={dark} onToggle={toggle} /><Button icon="info"  type="button" onClick={() => { setSelected(browsedTheme); setDeleteTarget(null); }} label={t('themes:ui.themeDetails')} /><Button icon="edit"  type="button" onClick={() => openStylebook(browsedTheme)} disabled={!root || working} label={t('themes:ui.editTheme')} /><Button icon="delete" variant="danger"  type="button" onClick={() => requestDelete(browsedTheme)} disabledReason={protectedLibrary ? 'agent' : undefined} disabled={!root || working || themes.length <= 1 || browsedTheme.id === defaultThemeId} title={protectedLibrary ? t('messages:agent.blocked') : browsedTheme.id === defaultThemeId ? t('themes:ui.chooseAnotherDefaultThemeFirst') : undefined} label={t('themes:ui.deleteTheme')} /></ButtonBar>
             </header>
             <ThemePreview key={`${browsedTheme.id}-${browsedTheme.version}`} theme={browsedTheme} dark={dark} framed className="h-120 min-h-0 min-w-0 overflow-x-clip overflow-y-auto scrollbar-thin scrollbar-thumb-line scrollbar-track-transparent lg:h-auto lg:flex-1" />
             <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 md:px-6">
               <p className="text-xs text-muted">{currentArticleSaved ? t('themes:ui.applyingCreatesANewArticleCopyAndRetains') : t('themes:ui.previewLeavesTheArticleUnchangedContinueEditingAfter')}</p>
-              <ButtonBar label={t('themes:ui.themeApplicationActions')} title={themeCapability.reason} tabIndex={!themeCapability.enabled ? 0 : undefined}><Button icon="check"  type="button" onClick={() => void setDefault(browsedTheme)} disabled={!root || working || !themeCapability.enabled || browsedTheme.id === defaultTheme.id} label={browsedTheme.id === defaultTheme.id ? t('themes:ui.currentDefault') : t('themes:ui.setAsDefaultForNewArticles')} /><Button icon="apply" variant="primary"  type="button" onClick={() => applyTheme(browsedTheme)} disabled={!canApply || working} label={canApplyInput ? currentArticleSaved ? t('themes:ui.copyAndApply') : t('themes:ui.applyToCurrentArticle') : !root ? t('themes:ui.connectALibraryToApply') : t('themes:ui.articleBelongsToAnotherLibrary')} /></ButtonBar>
+              <ButtonBar label={t('themes:ui.themeApplicationActions')} title={themeCapability.reason} tabIndex={!themeCapability.enabled ? 0 : undefined}><Button icon="check"  type="button" onClick={() => void setDefault(browsedTheme)} disabledReason={protectedLibrary ? 'agent' : undefined} disabled={!root || working || !themeCapability.enabled || browsedTheme.id === defaultTheme.id} label={browsedTheme.id === defaultTheme.id ? t('themes:ui.currentDefault') : t('themes:ui.setAsDefaultForNewArticles')} /><Button icon="apply" variant="primary"  type="button" onClick={() => applyTheme(browsedTheme)} disabledReason={protectedLibrary?'agent':undefined} disabled={!canApplyInput || !themeCapability.enabled || working} label={canApplyInput ? currentArticleSaved ? t('themes:ui.copyAndApply') : t('themes:ui.applyToCurrentArticle') : !root ? t('themes:ui.connectALibraryToApply') : t('themes:ui.articleBelongsToAnotherLibrary')} /></ButtonBar>
             </footer>
           </section>
         </div>
@@ -471,7 +473,7 @@ export function ThemeLibrary({ root, themes: storedThemes, editorThemes = [], is
         root={root}
         currentTheme={currentTheme}
         currentArticleSaved={currentArticleSaved}
-        canApply={canApply}
+        agentBlocked={protectedLibrary} canApply={canApplyInput && themeCapability.enabled}
         busy={working}
         canDelete={storedThemes.length > 1 && selected.id !== defaultThemeId}
         onClose={() => { setSelected(null); setDeleteTarget(null); }}
@@ -482,14 +484,14 @@ export function ThemeLibrary({ root, themes: storedThemes, editorThemes = [], is
         onRequestDelete={() => requestDelete(selected)}
       /> : null}
 
-      {deleteTarget ? <ThemeDeleteDialog theme={deleteTarget} busy={working} error={deleteError} onCancel={() => { if (!deletionRef.current) setDeleteTarget(null); }} onDelete={() => deleteTheme(deleteTarget)} /> : null}
+      {deleteTarget ? <ThemeDeleteDialog theme={deleteTarget} busy={working} blocked={protectedLibrary} error={deleteError} onCancel={() => { if (!deletionRef.current) setDeleteTarget(null); }} onDelete={() => deleteTheme(deleteTarget)} /> : null}
 
       {stylebookTheme ? <ThemeStylebookDialog
         key={stylebookTheme.id}
         theme={stylebookTheme}
         root={root}
         isRootCurrent={isRootCurrent}
-        canApply={canApply}
+        agentBlocked={protectedLibrary} canApply={canApplyInput && themeCapability.enabled}
         onClose={() => { setStylebookTheme(null); setSelected(null); setDeleteTarget(null); }}
         onApply={() => applyTheme(stylebookTheme)}
         onSaved={(savedRoot, saved) => {
@@ -506,14 +508,14 @@ export function ThemeLibrary({ root, themes: storedThemes, editorThemes = [], is
 
 function ThemeCardDialog({
   theme, root, currentTheme, currentArticleSaved, busy,
-  canApply, canDelete,
+  canApply, canDelete, agentBlocked,
   onClose, onOpenStylebook, onCopy, onExport, onApply, onRequestDelete,
 }: {
   theme: ThemeConfig;
   root: FileSystemDirectoryHandle | null;
   currentTheme: ThemeConfig;
   currentArticleSaved: boolean;
-  canApply: boolean;
+  canApply: boolean; agentBlocked: boolean;
   canDelete: boolean;
   busy: boolean;
   onClose: () => void;
@@ -530,11 +532,11 @@ function ThemeCardDialog({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-clip overflow-y-auto md:flex-row md:overflow-hidden">
       <aside className="flex min-h-0 min-w-0 shrink-0 flex-col border-b border-line bg-list/50 md:basis-1/3 md:border-r md:border-b-0" aria-label={t('dialogs:ui.themeDetailsMenu')}>
         <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto p-4 scrollbar-thin scrollbar-thumb-line scrollbar-track-transparent"><p className="eyebrow mb-3">{t('common:eyebrows.themeActions')}</p><ButtonBar label={t('dialogs:ui.themeActions')} className="flex-col items-stretch">
-          <Button icon="apply" variant="primary" className="justify-start" type="button" onClick={onApply} disabled={!canApply || busy} label={currentArticleSaved ? t('dialogs:ui.copyAndApply') : t('dialogs:ui.applyToCurrentDraft')} />
+          <Button icon="apply" variant="primary" className="justify-start" type="button" onClick={onApply} disabledReason={agentBlocked?'agent':undefined} disabled={!canApply || busy} label={currentArticleSaved ? t('dialogs:ui.copyAndApply') : t('dialogs:ui.applyToCurrentDraft')} />
           <Button icon="edit" className="justify-start" type="button" onClick={onOpenStylebook} disabled={!root || busy} label={t('dialogs:ui.editTheme')} />
           <Button icon="copy" className="justify-start" type="button" onClick={onCopy} disabled={!root || busy} label={t('dialogs:ui.copyTheme')} />
           <Button icon="download" className="justify-start" type="button" onClick={onExport} disabled={busy} label={t('dialogs:ui.exportJson')} />
-          <Button icon="delete" variant="danger" className="justify-start" type="button" onClick={onRequestDelete} disabled={!root || !canDelete || busy} label={t('dialogs:ui.deleteTheme')} />
+          <Button icon="delete" variant="danger" className="justify-start" type="button" onClick={onRequestDelete} disabledReason={agentBlocked?'agent':undefined} disabled={!root || !canDelete || busy} label={t('dialogs:ui.deleteTheme')} />
         </ButtonBar><div className="mt-6 grid gap-3 border-t border-line pt-4 text-xs text-muted"><p className="font-sub-heading text-sm font-semibold text-primary">{t('dialogs:ui.currentDraftUses')}</p><p className="break-words">{currentTheme.name}</p><p className="font-mono text-2xs text-faint">v{currentTheme.version}</p><p>{currentArticleSaved ? t('dialogs:ui.applyCopyRetains') : t('dialogs:ui.applyChangesDraft')}</p></div>
         </div>
       </aside>
@@ -543,7 +545,8 @@ function ThemeCardDialog({
   </DialogFrame>;
 }
 
-function ThemeDeleteDialog({ theme, busy, error, onCancel, onDelete }: {
+function ThemeDeleteDialog({ theme, busy, blocked, error, onCancel, onDelete }: {
+  blocked: boolean;
   theme: ThemeConfig;
   busy: boolean;
   error: string | ProductMessageInfo | { message: string };
@@ -556,16 +559,16 @@ function ThemeDeleteDialog({ theme, busy, error, onCancel, onDelete }: {
     <div className="dialog-content">
       <p id="theme-delete-description" className="text-sm text-muted">{t('dialogs:templates.deleteTheme', { name: theme.name })}</p>
       <p className="break-all font-mono text-xs text-faint">{theme.id}.json</p>
-      <DialogActions><DialogButton icon="close" onClick={onCancel} disabled={busy}>{t('common:actions.cancel')}</DialogButton><DialogButton icon="delete" variant="danger" onClick={() => void onDelete()} disabled={busy}>{busy ? t('dialogs:ui.deleting') : t('dialogs:ui.confirmDeletion')}</DialogButton></DialogActions>
+      <DialogActions><DialogButton icon="close" onClick={onCancel} disabled={busy}>{t('common:actions.cancel')}</DialogButton><DialogButton icon="delete" variant="danger" onClick={() => void onDelete()} disabled={blocked || busy}>{busy ? t('dialogs:ui.deleting') : t('dialogs:ui.confirmDeletion')}</DialogButton></DialogActions>
     </div>
   </DialogFrame>;
 }
 
-function ThemeStylebookDialog({ theme, root, isRootCurrent, canApply, onClose, onApply, onSaved }: {
+function ThemeStylebookDialog({ theme, root, isRootCurrent, canApply, agentBlocked,onClose, onApply, onSaved }: {
   theme: ThemeConfig;
   root: FileSystemDirectoryHandle | null;
   isRootCurrent: (root: FileSystemDirectoryHandle) => boolean;
-  canApply: boolean;
+  canApply: boolean; agentBlocked: boolean;
   onClose: () => void;
   onApply: () => void;
   onSaved: (root: FileSystemDirectoryHandle, theme: ThemeConfig) => void;
@@ -793,7 +796,7 @@ function ThemeStylebookDialog({ theme, root, isRootCurrent, canApply, onClose, o
       if (editorTab === 'css' && libraryCssState.source) { void libraryCssEditor.current?.save(); return; }
       if (unappliedChanges) { const next = validateCode(); if (next) void save(next); } else void save();
     }}>
-      <header className="dialog-header shrink-0"><div className="min-w-0"><p className="eyebrow">{t('common:eyebrows.articleTheme')} / v{draft.version}</p><h2 id="theme-stylebook-title" className="font-heading dialog-title break-words">{draft.name}</h2></div><ButtonBar label={t('dialogs:ui.articleThemeActions')}><OperationFeedback id={`theme-stylebook-${theme.id}`} revision={feedbackEvent} announce={feedbackAction !== 'edit'} label={t('common:feedback.previewProblems')} notice={error || savedMessage} hideTrigger={!error && !reviewIssues.length} tone={saving ? 'info' : error ? 'error' : reviewIssues.length ? 'warning' : 'success'} summary={feedbackAction === 'edit' ? productReference('feedback.modified') : saving ? productReference('feedback.saving') : savedMessage ? feedbackNotice(savedMessage).summary : productReference(feedbackAction === 'save' ? 'feedback.saveFailed' : 'feedback.validationFailed')}>{reviewIssues.length ? <ul className="grid gap-2">{reviewIssues.map((issue, index) => <li className="break-words" key={index}>{formatProductMessage(articleFormatMessageReference([issue]), t)} · {issue.source}{issue.resourceSource ? ' · ' + issue.resourceSource : ''} · {formatDiagnosticMessage(issue, t)}</li>)}</ul> : null}</OperationFeedback><Button icon="apply"  type="button" onClick={requestApply} disabled={!canApply || saving} label={t('dialogs:ui.applyToArticle')} /><Button icon="close"  type="button" onClick={close} disabled={saving} label={t('common:actions.close')} /></ButtonBar></header>
+      <header className="dialog-header shrink-0"><div className="min-w-0"><p className="eyebrow">{t('common:eyebrows.articleTheme')} / v{draft.version}</p><h2 id="theme-stylebook-title" className="font-heading dialog-title break-words">{draft.name}</h2></div><ButtonBar label={t('dialogs:ui.articleThemeActions')}><OperationFeedback id={`theme-stylebook-${theme.id}`} revision={feedbackEvent} announce={feedbackAction !== 'edit'} label={t('common:feedback.previewProblems')} notice={error || savedMessage} hideTrigger={!error && !reviewIssues.length} tone={saving ? 'info' : error ? 'error' : reviewIssues.length ? 'warning' : 'success'} summary={feedbackAction === 'edit' ? productReference('feedback.modified') : saving ? productReference('feedback.saving') : savedMessage ? feedbackNotice(savedMessage).summary : productReference(feedbackAction === 'save' ? 'feedback.saveFailed' : 'feedback.validationFailed')}>{reviewIssues.length ? <ul className="grid gap-2">{reviewIssues.map((issue, index) => <li className="break-words" key={index}>{formatProductMessage(articleFormatMessageReference([issue]), t)} · {issue.source}{issue.resourceSource ? ' · ' + issue.resourceSource : ''} · {formatDiagnosticMessage(issue, t)}</li>)}</ul> : null}</OperationFeedback><Button icon="apply"  type="button" onClick={requestApply} disabledReason={agentBlocked?'agent':undefined} disabled={!canApply || saving} label={t('dialogs:ui.applyToArticle')} /><Button icon="close"  type="button" onClick={close} disabled={saving} label={t('common:actions.close')} /></ButtonBar></header>
       <div ref={layout.containerRef} className="group/theme-columns flex min-h-0 min-w-0 flex-1 flex-col overflow-x-clip overflow-y-auto data-[wide=true]:flex-row data-[wide=true]:overflow-hidden" data-wide={layout.wideEnough} data-dragging={layout.dragging} style={layout.style}>
         <aside ref={inspection.listRef} {...inspection.listProps} data-library-css={editorTab === 'css' && libraryCssMode} className="flex h-96 min-h-0 min-w-0 shrink-0 flex-col border-b border-line bg-list/50 group-data-[wide=false]/theme-columns:data-[library-css=true]:h-160 group-data-[wide=true]/theme-columns:h-auto group-data-[wide=true]/theme-columns:w-(--editor-source-width) group-data-[wide=true]/theme-columns:border-b-0" aria-label={t('dialogs:ui.temporaryThemeEditor')}>
           <div className="shrink-0 border-b border-line p-4"><label className="grid min-w-0 gap-2 text-xs text-muted">{t('dialogs:ui.themeName')}<input className="field min-w-0 w-full" value={draft.name} disabled={readOnly || saving} onChange={event => updateDraft({ ...draft, name: event.target.value })} /></label><p className="mt-2 break-all font-mono text-2xs text-faint">{draft.id}</p></div>

@@ -1,3 +1,5 @@
+import {prepareSaveSource} from '../../src/core/articles.ts';
+import {articleBlocked} from '../../src/core/browserLink.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -65,7 +67,7 @@ test('the actual article update path tracks the current edit owner and clears so
   const source = await readFile(new URL('../../src/hooks/useEditorController.ts', import.meta.url), 'utf8');
   const start = source.indexOf('  const updateArticle = useCallback('), end = source.indexOf('  const updateArticleBody', start);
   const saved = { source: 'Saved body', theme: { id: 'basic' }, themeValid: true, dirty: false, folder: null, month: null };
-  const context = { useCallback: fn => fn, articleRef: { current: saved }, documentTokenRef: { current: null }, articleDraftKindRef: { current: 'article' },
+  const context = { articleBlocked, directoryRef:{current:null}, useCallback: fn => fn, articleRef: { current: saved }, documentTokenRef: { current: null }, articleDraftKindRef: { current: 'article' },
     articleBaselineRef: { current: articleDraftBaseline(saved) }, articleDraftChanged, articleId: () => 'test',
     revisionRef: { current: 0 }, compileRequestRef: { current: 0 }, setArticleChecks() {}, setIsCompiling() {}, setArticle() {}, setRevision() {}, setLoadInspectionRevision() {}, setCompiledRevision() {} };
   vm.runInNewContext(ts.transpileModule(source.slice(start, end) + '\nglobalThis.update = updateArticle;', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
@@ -87,7 +89,7 @@ test('a completed older save advances only its still-open stored document baseli
     const snapshot = { directory: root, documentToken: token, articleId: 'stored', source: 'B', theme, themeValid: true, folder: scenario === 'new-document' ? null : 'stored', month: '2026-10', formatId: 'format' };
     const live = { source: scenario === 'reverted-while-saving' ? 'B' : 'C', theme, themeValid: true, dirty: true };
     let finish, published = 0;
-    const context = { useCallback: fn => fn, productText: key => key, setStatus() {}, getArticleOrganization: () => ({ archived: false }), editorWorkspaceRef: { current: {} }, parseArticle: () => ({ diagnostics: [] }),
+    const context = { articleBlocked, diskBase:{current:null}, savedBase:()=>undefined, prepareSaveSource, useCallback: fn => fn, productText: key => key, setStatus() {}, getArticleOrganization: () => ({ archived: false }), editorWorkspaceRef: { current: {} }, parseArticle: () => ({ diagnostics: [] }),
       updateFrontMatter: source => source + ':generated-timestamp', compiledFormatRef: { current: null }, previewRef: { current: null },
       saveStoredArticle: () => new Promise(resolve => { finish = resolve; }), matchesSnapshot: () => false,
       directoryRef: { current: root }, documentTokenRef: { current: token }, mutationQueueRef: { current: { canSave: () => true } },

@@ -78,6 +78,7 @@ export function InsertIcon({ name, className }: { name: InsertIconName; classNam
 export function InsertElementsMenu({
   disabled,
   readOnly,
+  readOnlyReason,
   onChooseImage,
   onOpenMediaPicker,
   onOpenSnippetPicker,
@@ -86,6 +87,7 @@ export function InsertElementsMenu({
 }: {
   disabled: boolean;
   readOnly: boolean;
+  readOnlyReason?: string;
   onChooseImage: () => void;
   onOpenMediaPicker: () => void;
   onOpenSnippetPicker: () => void;
@@ -111,8 +113,8 @@ export function InsertElementsMenu({
 
 
   if (disabled) {
-    const reason = readOnly ? t('editor:insert.readOnly') : t('editor:insert.unavailable');
-    return <IconButton disabled tooltip={t('editor:insert.disabled', { reason: reason })} icon="insert" />;
+    const reason = readOnlyReason ?? (readOnly ? t('editor:insert.readOnly') : t('editor:insert.unavailable'));
+    return <IconButton disabled={!readOnlyReason} disabledReason={readOnlyReason?'agent':undefined} tooltip={t('editor:insert.disabled', { reason: reason })} icon="insert" />;
   }
 
   return (

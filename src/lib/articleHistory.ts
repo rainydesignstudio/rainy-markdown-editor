@@ -29,6 +29,7 @@ export type CreateArticleSnapshotOptions = {
   kind: ArticleHistoryKind;
   retained?: boolean;
   maxAutoSnapshots?: number;
+  keepAutomatic?: boolean;
   now?: () => Date;
 };
 export type CreateArticleSnapshotResult = { snapshot: ArticleHistorySnapshot; created: boolean; cleanupIssues: string[] };
@@ -84,13 +85,13 @@ function assertSnapshotId(id: string): string {
   return id;
 }
 
-async function ensurePermission(root: FileSystemDirectoryHandle): Promise<void> {
+async function ensurePermission(root: FileSystemDirectoryHandle, mode: 'read' | 'readwrite' = 'readwrite'): Promise<void> {
   const candidate = root as FileSystemDirectoryHandle & {
     queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState>;
     requestPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState>;
   };
   if (!candidate.queryPermission) return;
-  const descriptor = { mode: 'readwrite' as const };
+  const descriptor = { mode };
   let permission = await candidate.queryPermission(descriptor);
   if (permission !== 'granted' && candidate.requestPermission) permission = await candidate.requestPermission(descriptor);
   if (permission !== 'granted') throw new ProductError("articleHistory.theLibraryLacksReadWritePermissionAuthorizeItAgainToManageSnapshots");
@@ -171,7 +172,7 @@ export async function listArticleHistory(
   month: string,
   folder: string,
 ): Promise<ArticleHistoryListResult> {
-  await ensurePermission(root);
+  await ensurePermission(root, 'read');
   const articleDirectory = await getArticleDirectory(root, month, folder);
   let historyDirectory: FileSystemDirectoryHandle;
   try {
@@ -273,7 +274,7 @@ export async function createArticleSnapshot(
     await writeNewText(snapshotDirectory, 'snapshot.json', JSON.stringify(manifest, null, 2));
     const snapshot = await readSnapshot(snapshotDirectory, id);
     const allSnapshots = [...existing.snapshots, snapshot];
-    const cleanupIssues = await cleanupAutomaticSnapshots(historyDirectory, allSnapshots, maxAutoSnapshots);
+    const cleanupIssues = options.keepAutomatic ? [] : await cleanupAutomaticSnapshots(historyDirectory, allSnapshots, maxAutoSnapshots);
     return { snapshot, created: true, cleanupIssues };
   } catch (error) {
     try { await historyDirectory.removeEntry(id, { recursive: true }); } catch (cleanupError) {

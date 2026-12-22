@@ -23,7 +23,7 @@ export function EditorPage() {
         <h2 id="editor-unavailable-title" className="page-title font-heading">{controller.directory ? t('editor:empty.chooseArticle') : t('editor:empty.chooseLibrary')}</h2>
         <p className="mt-3">{controller.directory ? t('editor:empty.articleHelp') : t('editor:empty.libraryHelp')}</p>
         <ButtonBar label={t('editor:toolbar.actions')} className="mt-2">
-          {controller.directory ? <><Button icon="back"  type="button" onClick={() => controller.navigateArticleMode('overview')} label={t('articles:returnOverview')} /><Button icon="plus" variant="primary"  type="button" data-create-article-trigger="editor" onClick={controller.createNewArticle} label={t('articles:newArticle')} /></> : <Button icon="settings" variant="primary"  type="button" onClick={() => controller.navigateView('settings')} label={t('articles:directory.settings')} />}
+          {controller.directory ? <><Button icon="back"  type="button" onClick={() => controller.navigateArticleMode('overview')} label={t('articles:returnOverview')} /><Button icon="plus" variant="primary"  type="button" disabledReason={controller.agentReadOnly ? 'agent' : undefined} data-create-article-trigger="editor" onClick={controller.createNewArticle} label={t('articles:newArticle')} /></> : <Button icon="settings" variant="primary"  type="button" onClick={() => controller.navigateView('settings')} label={t('articles:directory.settings')} />}
         </ButtonBar>
       </section>
     );
@@ -67,7 +67,8 @@ export function EditorPage() {
       onSetMobilePane={controller.setMobilePane}
       media={controller.articleMediaContext}
       mediaBusy={mediaBusy}
-      readOnly={controller.currentArticleIsArchived}
+      readOnly={controller.currentArticleIsArchived || controller.agentReadOnly}
+      clipboardReadOnly={controller.currentArticleIsArchived}
     />
   );
 }

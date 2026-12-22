@@ -20,7 +20,7 @@ type Action = 'scan' | 'clear' | 'migrate' | 'reclaim';
 type Phase = 'working' | 'stopping' | 'checking';
 const busyMessage = { scan: 'renderCache.scanning', clear: 'renderCache.clearing', migrate: 'renderCache.migrating', reclaim: 'renderCache.reclaiming' } as const;
 
-export function RenderCacheControls({ root, queue, disabled = false }: { root: FileSystemDirectoryHandle | null; queue?: RenderCacheQueue; disabled?: boolean }) {
+export function RenderCacheControls({ root, queue, disabled = false,disabledReason }: { disabledReason?: 'agent';root: FileSystemDirectoryHandle | null; queue?: RenderCacheQueue; disabled?: boolean }) {
   const { t } = useUITranslation('messages'), notify = useToast();
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof browserCacheUsage>> | null>(null);
   const [scan, setScan] = useState<RenderStorageScan | null>(null);
@@ -45,7 +45,7 @@ export function RenderCacheControls({ root, queue, disabled = false }: { root: F
   const buttonLabel = (action: Action) => activity?.action === action ? stateLabel : t('renderCache.' + (action === 'scan' ? 'inspect' : action));
 
   const run = async (action: Action) => {
-    if (operation.current || (action !== 'clear' && !root) || (action === 'reclaim' && !scan)) return;
+    if (disabledReason || operation.current || (action !== 'clear' && !root) || (action === 'reclaim' && !scan)) return;
     const token = { stop: false, checking: false };
     operation.current = token;
     setActivity({ action, phase: 'working' });
@@ -147,10 +147,10 @@ export function RenderCacheControls({ root, queue, disabled = false }: { root: F
     </dl>
     <span className="sr-only" role="status">{stateLabel}</span>
     <ButtonBar label={t('renderCache.title')} className="mt-auto" aria-busy={Boolean(activity)}>
-      <Button icon="check"  disabled={disabled || Boolean(activity) || !root} onClick={() => void run('scan')} label={buttonLabel('scan')} />
-      <Button icon="reset"  disabled={disabled || Boolean(activity)} onClick={() => void run('clear')} label={buttonLabel('clear')} />
-      <Button icon="folder"  disabled={disabled || Boolean(activity) || !queue || !scan?.legacyRecords} onClick={() => setConfirm('migrate')} label={buttonLabel('migrate')} />
-      <Button icon="delete"  disabled={disabled || Boolean(activity) || !queue || !scan?.candidates.length} onClick={() => setConfirm('reclaim')} label={buttonLabel('reclaim')} />
+      <Button icon="check"  disabledReason={disabledReason} disabled={disabled || Boolean(activity) || !root} onClick={() => void run('scan')} label={buttonLabel('scan')} />
+      <Button icon="reset"  disabledReason={disabledReason} disabled={disabled || Boolean(activity)} onClick={() => void run('clear')} label={buttonLabel('clear')} />
+      <Button icon="folder"  disabledReason={disabledReason} disabled={disabled || Boolean(activity) || !queue || !scan?.legacyRecords} onClick={() => setConfirm('migrate')} label={buttonLabel('migrate')} />
+      <Button icon="delete"  disabledReason={disabledReason} disabled={disabled || Boolean(activity) || !queue || !scan?.candidates.length} onClick={() => setConfirm('reclaim')} label={buttonLabel('reclaim')} />
       {activity && activity.action !== 'clear' ? <Button icon="close"  disabled={activity.phase !== 'working'} onClick={stop} label={t('formatPackage.cancel')} /> : null}
     </ButtonBar>
     {confirm && scan ? createPortal(<ConfirmDialog titleId="cache-confirm-title" onClose={() => setConfirm(null)} title={t('renderCache.' + confirm)} eyebrow={t('renderCache.title')}

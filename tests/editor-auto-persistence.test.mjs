@@ -1,3 +1,5 @@
+import {prepareSaveSource} from '../src/core/articles.ts';
+import {articleBlocked} from '../src/core/browserLink.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -13,7 +15,7 @@ function persistence(kind, active = true, enabled = true, pending = false) {
   const timers = [], clears = [], calls = { save: 0, compile: 0, render: 0, history: 0 };
   const root = {}, token = { root, articleId: 'draft' }, article = { dirty: true }, snapshot = { ...article, articleId: 'draft', documentToken: token };
   const editorPageRef = { current: active }; let cleanup, finish;
-  const context = {
+  const context = { articleBlocked, agentReadOnly:false,
     useEffect: effect => { cleanup = effect(); },
     window: { setInterval: callback => { timers.push(callback); return timers.length; }, clearInterval: value => clears.push(value) },
     editorPageRef, directory: root, directoryRef: { current: root }, documentTokenRef: { current: token }, article, articleRef: { current: article },
@@ -66,7 +68,7 @@ function callback(name, _next, context) {
   let expression;
   const visit = node => { if (ts.isVariableDeclaration(node) && node.name.getText(tree) === name) expression = node.initializer.arguments[0]; ts.forEachChild(node, visit); };
   visit(tree); assert.ok(expression, name);
-  const sandbox = { ...productMessages, renameSavedArticleFolder: async () => null, ...context };
+  const sandbox = { articleBlocked, diskBase:{current:null}, savedBase:()=>undefined, prepareSaveSource, agentReadOnly:false,  ...productMessages, renameSavedArticleFolder: async () => null, ...context };
   vm.runInNewContext(ts.transpileModule('globalThis.action = ' + expression.getText(tree), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
   return sandbox.action;
 }

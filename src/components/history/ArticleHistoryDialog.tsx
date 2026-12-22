@@ -55,6 +55,7 @@ type Props = {
   onRestore: (snapshot: ArticleHistorySnapshot) => void;
   onDelete: (snapshot: ArticleHistorySnapshot) => Promise<boolean>;
   onSaveAs: (snapshot: ArticleHistorySnapshot, title: string, month: string) => Promise<boolean>;
+  agentBlocked?: boolean;
   onToggleRetention: (snapshot: ArticleHistorySnapshot, retained: boolean) => void;
   onRefreshHistory: () => void;
 };
@@ -176,10 +177,10 @@ export function ArticleHistoryView(props: Props) {
         </div></div>
         <ButtonBar className="ml-auto flex-nowrap" label={t('dialogs:history.versionActions')}>
           <IconButton tooltip={t('dialogs:ui.articleInformationAndTheme')} icon="edit" onClick={() => setModal('info')} disabled={!selected || busy} />
-          <IconButton data-history-fork-trigger="true" tooltip={t('dialogs:ui.forkFromHistory')} icon="copy" onClick={() => setModal('fork')} disabled={!selected || busy || !canSaveAs || !selected.themeMatches} />
-          <IconButton tooltip={t('dialogs:ui.saveImportantVersion')} icon="save" onClick={onManualSnapshot} disabled={busy || !canRestore} title={t('dialogs:history.saveCurrent')} />
-          <IconButton tooltip={t('dialogs:ui.restoreThisVersionAlternative')} icon="history" onClick={() => setRestoreTarget(selected)} disabled={!selected || busy || !canRestore || !selected.themeMatches} />
-          <IconButton tone="danger" tooltip={t('dialogs:history.deleteVersion')} icon="delete" onClick={() => setDeleteTarget(selected)} disabled={!selected || busy || !canDelete || refreshPending} />
+          <IconButton data-history-fork-trigger="true" tooltip={t('dialogs:ui.forkFromHistory')} icon="copy" onClick={() => setModal('fork')} disabledReason={props.agentBlocked?'agent':undefined} disabled={!selected || busy || !canSaveAs || !selected.themeMatches} />
+          <IconButton tooltip={t('dialogs:ui.saveImportantVersion')} icon="save" onClick={onManualSnapshot} disabledReason={props.agentBlocked?'agent':undefined} disabled={busy || !canRestore} title={t('dialogs:history.saveCurrent')} />
+          <IconButton tooltip={t('dialogs:ui.restoreThisVersionAlternative')} icon="history" onClick={() => setRestoreTarget(selected)} disabledReason={props.agentBlocked?'agent':undefined} disabled={!selected || busy || !canRestore || !selected.themeMatches} />
+          <IconButton tone="danger" tooltip={t('dialogs:history.deleteVersion')} icon="delete" onClick={() => setDeleteTarget(selected)} disabledReason={props.agentBlocked?'agent':undefined} disabled={!selected || busy || !canDelete || refreshPending} />
         </ButtonBar>
       </header>
       <div className="history-view-content">
@@ -202,7 +203,7 @@ export function ArticleHistoryView(props: Props) {
                       aria-label={t(snapshot.retained ? 'dialogs:ui.unprotect' : 'dialogs:ui.protectVersion')}
                       icon={snapshot.retained ? 'lock' : 'unlock'}
                       onClick={() => { if (snapshot.kind === 'automatic' && !busy && !refreshPending) onToggleRetention(snapshot, !snapshot.retained); }}
-                      disabled={snapshot.kind !== 'automatic'} aria-disabled={busy || refreshPending || snapshot.kind !== 'automatic'} />
+                      disabledReason={props.agentBlocked?'agent':undefined} disabled={busy || refreshPending || snapshot.kind !== 'automatic'} />
                   </ButtonBar>
                 </div>
               ))}
@@ -232,7 +233,7 @@ export function ArticleHistoryView(props: Props) {
           </div>
       </div>
     </section>
-    {restoreTarget ? <HistoryRestoreConfirm busy={busy} canRestore={canRestore} onCancel={() => setRestoreTarget(null)} onConfirm={() => { onRestore(restoreTarget); setRestoreTarget(null); }} /> : null}
+    {restoreTarget ? <HistoryRestoreConfirm busy={busy} canRestore={!props.agentBlocked && canRestore} onCancel={() => setRestoreTarget(null)} onConfirm={() => { onRestore(restoreTarget); setRestoreTarget(null); }} /> : null}
     {modal === 'info' && selected ? <DialogFrame titleId="history-info-title" onClose={() => setModal(null)}>
       <DialogHeader titleId="history-info-title" eyebrow={t('dialogs:ui.versionHistory')} title={t('dialogs:ui.articleInformationAndTheme')} onClose={() => setModal(null)} />
       <div className="p-4"><section className="history-metadata-comparison" aria-label={t('dialogs:ui.articleInformationChanges')}>{metadata.map((item) => <div key={item.key} className="history-metadata-row" data-changed={item.changed}><strong>{t(`dialogs:historyFields.${item.key}`)}</strong><span>{item.key === 'themeSnapshot' ? t('dialogs:history.savedSnapshot') : item.before || (item.key === 'categories' ? t('dialogs:ui.none') : '—')}</span><span>{item.key === 'themeSnapshot' ? t('dialogs:history.changedFields', { fields: item.after }) : item.after || (item.key === 'categories' ? t('dialogs:ui.none') : '—')}</span></div>)}</section></div>
@@ -242,7 +243,7 @@ export function ArticleHistoryView(props: Props) {
       <DialogHeader titleId="history-fork-title" eyebrow={t('dialogs:ui.versionHistory')} title={t('dialogs:ui.forkFromHistory')} onClose={() => setModal(null)} closeDisabled={busy} />
       <form id="history-fork-form" className="grid min-w-0 gap-4 p-4" onSubmit={async event => {
         event.preventDefault();
-        if (!busy && canSaveAs && selected.themeMatches && copyTitle.trim() && await onSaveAs(selected, copyTitle, copyMonth)) {
+        if (!props.agentBlocked && !busy && canSaveAs && selected.themeMatches && copyTitle.trim() && await onSaveAs(selected, copyTitle, copyMonth)) {
           setModal(value => value === 'fork' ? null : value);
           // Busy icon buttons remount; restore focus to the current trigger after commit.
           window.requestAnimationFrame(() => {
@@ -251,16 +252,16 @@ export function ArticleHistoryView(props: Props) {
         }
       }}>
                     <div className="history-copy-fields">
-                      <label className="field-stack"><span className="field-label">{t('dialogs:ui.newManuscriptTitle')}</span><input className="field" value={copyTitle} onChange={(event) => setCopyTitle(event.target.value)} disabled={busy || !canSaveAs || !selected.themeMatches} /></label>
-                      <label className="field-stack"><span className="field-label">{t('dialogs:ui.savedMonth')}</span><SelectField label={t('dialogs:ui.savedMonth')} value={copyMonth} onChange={nextValue => setCopyMonth(nextValue)} disabled={busy || !canSaveAs || !selected.themeMatches} options={[...(monthOptions.map((value) => ({ value: value, label: formatUIMonth(value, locale) })) ?? [])]} /></label>
+                      <label className="field-stack"><span className="field-label">{t('dialogs:ui.newManuscriptTitle')}</span><input className="field" value={copyTitle} onChange={(event) => setCopyTitle(event.target.value)} disabled={props.agentBlocked || busy || !canSaveAs || !selected.themeMatches} /></label>
+                      <label className="field-stack"><span className="field-label">{t('dialogs:ui.savedMonth')}</span><SelectField label={t('dialogs:ui.savedMonth')} value={copyMonth} onChange={nextValue => setCopyMonth(nextValue)} disabled={props.agentBlocked || busy || !canSaveAs || !selected.themeMatches} options={[...(monthOptions.map((value) => ({ value: value, label: formatUIMonth(value, locale) })) ?? [])]} /></label>
                     </div>
                     <p className="status-copy">{t('dialogs:ui.copyArticleAssetsAndTheSelectedThemeSnapshot')}</p>
         {notice.tone === 'error' ? <p className="text-sm text-danger" role="alert">{formatProductMessage(notice, t)}</p> : null}
       </form>
-      <DialogFooter><DialogActions><DialogButton icon="close" disabled={busy} onClick={() => setModal(null)}>{t('common:actions.cancel')}</DialogButton><DialogButton icon="copy" form="history-fork-form" type="submit" variant="primary" disabled={busy || !canSaveAs || !selected.themeMatches || !copyTitle.trim()}>{t('dialogs:ui.createIndependentFork')}</DialogButton></DialogActions></DialogFooter>
+      <DialogFooter><DialogActions><DialogButton icon="close" disabled={busy} onClick={() => setModal(null)}>{t('common:actions.cancel')}</DialogButton><DialogButton icon="copy" form="history-fork-form" type="submit" variant="primary" disabled={props.agentBlocked || busy || !canSaveAs || !selected.themeMatches || !copyTitle.trim()}>{t('dialogs:ui.createIndependentFork')}</DialogButton></DialogActions></DialogFooter>
     </DialogFrame> : null}
     {deleteTarget ? <ConfirmDialog titleId="history-delete-title" role="alertdialog" onClose={() => setDeleteTarget(null)} dismissible={!busy} title={t('dialogs:history.deleteVersion')} eyebrow={t('dialogs:ui.versionHistory')} closeDisabled={busy}
-                      cancel={{ label: t('common:actions.cancel'), onClick: () => setDeleteTarget(null), disabled: busy }} confirm={{ label: t('dialogs:history.confirmDelete'), icon: "delete", onClick: async () => { if (await onDelete(deleteTarget)) setDeleteTarget(null); }, disabled: busy || !canDelete || refreshPending, variant: "danger" }}>
+                      cancel={{ label: t('common:actions.cancel'), onClick: () => setDeleteTarget(null), disabled: busy }} confirm={{ label: t('dialogs:history.confirmDelete'), icon: "delete", onClick: async () => { if (await onDelete(deleteTarget)) setDeleteTarget(null); }, disabled: props.agentBlocked || busy || !canDelete || refreshPending, variant: "danger" }}>
                       <div className="grid gap-3 p-4"><p className="text-sm text-primary">{deleteTarget.title} · {formatSnapshotTime(deleteTarget.createdAt, locale, t('common:dates.invalid'))}</p><p className="text-sm text-muted">{t('dialogs:history.deleteExplanation')}</p>{deleteTarget.retained ? <p className="text-sm text-warning">{t('dialogs:history.deleteProtectedExplanation')}</p> : null}{notice.tone === 'error' ? <p className="text-sm text-danger" role="alert">{formatProductMessage(notice, t)}</p> : null}</div>
                     </ConfirmDialog> : null}
     </>

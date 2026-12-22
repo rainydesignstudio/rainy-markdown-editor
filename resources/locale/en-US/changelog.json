@@ -1144,6 +1144,37 @@
     "v0_4_1_1": {
       "summary": "Fix intermittent loss of wheel scrolling in the article preview after reloading the editor."
     },
+    "v0_4_2": {
+      "summary": "Use local MCP tools or the CLI to find drafts, preview edits and write. Choose the scope and take back editing at any time.",
+      "sections": [
+        {
+          "title": "Local access",
+          "items": [
+            "Existing libraries open read-only. Writes require separate authorization. Confirm linked writes in the local workspace. The hosted editor and static pages still work independently."
+          ]
+        },
+        {
+          "title": "Handoff and recovery",
+          "items": [
+            "Control returns after a single write or the last step of an ordered task. If you choose to keep the session active, take back editing from navigation.",
+            "Reloading pauses writes. The original tab can resume if verified within 15 seconds. Select takeback once and wait for connected pages to sync."
+          ]
+        },
+        {
+          "title": "Write protection and feedback",
+          "items": [
+            "Edits preserve a history checkpoint. External changes block overwrites. Recheck the source, theme, checkpoint, index, rendering and handback separately.",
+            "The status control fades in and out. Trying to edit the article or use a restricted action shows how to take back editing."
+          ]
+        },
+        {
+          "title": "License update",
+          "items": [
+            "From 0.4.2.0, project-owned materials use MITNC-1.0 with the No Claude Supplement. Earlier releases retain their original licenses."
+          ]
+        }
+      ]
+    },
     "v0_4_1_2": {
       "summary": "New libraries include a root README in the selected language with instructions for finding, fetching, and reusing version-matched local manuals."
     }

@@ -554,3 +554,17 @@ test('disclosure end states use data attributes and retain only measured interme
     await f.advance(220); assert.equal(node.style.getPropertyValue('--disclosure-height'),'');
   } finally { await f.close(); }
 });
+
+test('deduplicated agent notices do not replace the card or reset ten-second expiry',async()=>{
+ const f=await fixture();
+ try{
+  await f.render();
+  const trigger=()=>f.sendStructured({key:'agent-block',label:'Editing',tone:'info',deduplicate:true,lifetime:{mode:'auto',durationMs:10000}});
+  await trigger();
+  const card=f.cards[0];
+  await f.advance(7000);await trigger();
+  assert.equal(f.cards.length,1);assert.equal(f.cards[0],card);
+  await f.advance(2999);assert.equal(f.cards.length,1);
+  await f.advance(1);assert.equal(f.cards.length,0);
+ }finally{await f.close()}
+});

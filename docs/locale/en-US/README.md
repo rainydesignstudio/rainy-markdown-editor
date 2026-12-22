@@ -7,8 +7,8 @@
 <p align="center">English · <a href="../zh-CN/README.md">简体中文</a> · <a href="../../../README.md">Project home</a></p>
 
 <p align="center">
-  <a href="../../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-4CAF50?style=for-the-badge" alt="MIT License" /></a>
-  <a href="https://github.com/rainydesignstudio/rainy-markdown-editor/tree/v0.4.1.2"><img src="https://img.shields.io/badge/RELEASE-v0.4.1.2-2563EB?style=for-the-badge" alt="Release v0.4.1.2" /></a>
+  <a href="../../../LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20No%20Claude-4CAF50?style=for-the-badge" alt="MITNC-1.0 + No Claude" /></a>
+  <a href="https://github.com/rainydesignstudio/rainy-markdown-editor/tree/v0.4.2.0"><img src="https://img.shields.io/badge/RELEASE-v0.4.2.0-2563EB?style=for-the-badge" alt="Release v0.4.2.0" /></a>
   <a href="../../../package.json"><img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js 16" /></a>
   <a href="../../../package.json"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&amp;logo=react&amp;logoColor=black" alt="React 19" /></a>
   <a href="../../../package.json"><img src="https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 6" /></a>
@@ -92,7 +92,13 @@ Copy this request into a clean Agent conversation with little unrelated context:
 
 **Agent Readable: start with [AGENT-GUIDE.md](AGENT-GUIDE.md); consult the manuals for later operations under the [ongoing manual-use requirements](AGENT-GUIDE.md#doc-manual-use).** Use the repository and branch you confirm for the installation source and version.
 
-The released installer is `0.4.1.2` (package `0.4.1+patch.2`). Features on an online page depend on its actual running version.
+This version is `0.4.2.0` (package `0.4.2`). Online features depend on the deployed version.
+
+### Work with an existing library through an Agent
+
+Use a matching MCP connection or CLI to look up drafts. Access starts read-only. From source, install dependencies and run `npm run agent:build`. Verify the library and permissions with `node dist/rainy.mjs --library "/absolute/library" capabilities`. For linked writes, follow [setup and handback](AGENT-GUIDE.md#doc-agent-tools) and confirm the scope in the local workspace. The hosted editor and ordinary static pages do not provide this link.
+
+While the agent edits, articles in this library are read-only. You can still select, copy and search. Trying to edit shows a notice with recovery steps. Select “Agent editing” in navigation to see scope, elapsed time and the last write. Choose “Take back editing” once and wait for connected pages to sync.
 
 <a name="doc-run-yourself"></a>
 
@@ -420,7 +426,15 @@ npm run build
 
 When reporting an issue, include app version, system/browser, steps, expected result and actual result. Share a minimal, non-sensitive sample where needed. Reproduce changes before validating saving, preview and relevant output. Real directory permissions, clipboard behavior and WeChat receiver checks are separate from automated tests.
 
-Source/version information is in [package.json](../../../package.json); the app's version button also shows changes. The project uses the [MIT License](../../../LICENSE). Fonts and third-party resources keep their own licenses; see their original files/package metadata.
+Source/version information is in [package.json](../../../package.json); the app's version button also shows changes.
+
+## License · No Claude
+
+Rainy Markdown Editor welcomes models outside the Claude family and Agent harnesses other than Claude Code.
+
+Starting with version 0.4.2.0, project-owned materials are licensed under [MITNC-1.0 with the Rainy Markdown Editor No Claude Supplement](../../../LICENSE). Direct or indirect use of covered materials with Claude models or Claude Code is prohibited, including through third-party applications, APIs, proxies, model routers and multi-agent workflows.
+
+Versions released through 0.4.1.2 retain their original licenses. Third-party components, fonts and independently created user content retain their respective rights. See [LICENSE](../../../LICENSE) for the complete terms.
 
 ## 🤝 Documentation references
 

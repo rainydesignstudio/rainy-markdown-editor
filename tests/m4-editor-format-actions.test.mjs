@@ -1,3 +1,4 @@
+import {articleBlocked} from '../src/core/browserLink.ts';
 import { articleDraftBaseline } from '../src/lib/editingDrafts.ts';
 import * as productMessages from '../src/lib/i18n/productMessages.ts';
 import { withUILocaleImports } from './ui-locale-fixture.mjs';
@@ -101,7 +102,7 @@ test('toolbar places export before the divider and inspection between refresh an
 function compileFixture() {
   const statuses = [], events = [], cache = { current: null };
   const snapshot = { source: `${createArticleSource('当前稿')}\n正文`, theme: BASIC_THEME, themeValid: true, revision: 8 };
-  const context = {
+  const context = { articleBlocked,
     useCallback: callback => callback, mounted: true, snapshotFor: () => snapshot,
     matchesSnapshot: () => true, compileRequestRef: { current: 0 }, compiledFormatRef: cache,
     previewRef: { current: {} }, setIsCompiling: value => events.push(['busy', value]),
@@ -128,7 +129,7 @@ test('a terminal save notice does not erase the current format counters in the s
   let expression;
   const visit = node => { if (ts.isVariableDeclaration(node) && node.name.getText(controllerTree) === 'sourceStatus') expression = node.initializer; ts.forEachChild(node, visit); };
   visit(controllerTree); assert.ok(expression);
-  const context = { status: { label: 'Saved', tone: 'success' }, renderedFormat: { snapshot: { revision: 8 }, report, classes: 56 }, matchesSnapshot: () => true, compiledArticleFormatStatus: reports.compiledArticleFormatStatus };
+  const context = { articleBlocked,  status: { label: 'Saved', tone: 'success' }, renderedFormat: { snapshot: { revision: 8 }, report, classes: 56 }, matchesSnapshot: () => true, compiledArticleFormatStatus: reports.compiledArticleFormatStatus };
   vm.runInNewContext(ts.transpileModule('globalThis.value = ' + expression.getText(controllerTree), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
   assert.equal(context.value.formatRevision, 8); assert.match(context.value.label, /56/);
   assert.equal(context.status.label, 'Saved');
@@ -158,7 +159,7 @@ test('a preview mounted after compilation replaces the not-ready report with the
   assert.match(source, /matchesSnapshot, previewElement, snapshotFor/);
   const fixture = compileFixture();
   const preview = {};
-  const context = { ...fixture.context, useEffect: callback => callback(),
+  const context = { articleBlocked,  ...fixture.context, useEffect: callback => callback(),
     isCompiling: false, articleMode: 'editor', loadInspectionRevision: 8, compiledRevision: 8, previewElement: preview,
     setLoadInspectionRevision: value => fixture.events.push(['loaded', value]),
     inspectArticleFormatReport: async (_source, _theme, node) => { assert.equal(node, preview); return report; },
@@ -175,7 +176,7 @@ test('a preview mounted after compilation replaces the not-ready report with the
 test('standalone format inspection opens the inspection dialog without saving or copying', async () => {
   const dialogs = []; let saves = 0;
   const snapshot = { source: createArticleSource('当前稿'), themeValid: true, revision: 8 };
-  const context = {
+  const context = { articleBlocked,
     useCallback: callback => callback, snapshotFor: () => snapshot, parseArticle, matchesSnapshot: () => true,
     formatInspectionRef: { current: false }, formatCheckResolveRef: { current: null }, mediaOperationRef: { current: null }, historyOperationRef: { current: null },
     compileRequestRef: { current: 1 }, compiledFormatRef: { current: { snapshot, report, requestId: 1 } },
@@ -188,7 +189,7 @@ test('standalone format inspection opens the inspection dialog without saving or
 
 test('manual save waits for the compiled report and uses it for the save dialog', async () => {
   const fixture = compileFixture(); const dialogs = []; let inspections = 0;
-  const context = { ...fixture.context,
+  const context = { articleBlocked, directoryRef:{current:null}, ...fixture.context,
     articleCreationRef: { current: null }, mediaOperationRef: { current: null }, historyOperationRef: { current: null }, setLoadInspectionRevision() {},
     captureSavedRender: async () => true,
     saveSnapshot: async () => ({ ok: true, current: true, savedSnapshot: fixture.snapshot, result: { article: { parse: { canCopy: true } } } }),
@@ -206,7 +207,7 @@ test('manual save report preference only changes presentation, including an all-
   for (const enabled of [false, true]) for (const ok of [false, true]) {
     const fixture = compileFixture(), dialogs = [], events = [];
     const clean = { complete: true, theme: { passed: ['theme'], issues: [] }, body: { passed: ['body'], issues: [] } };
-    const context = { ...fixture.context, getPreviewPreferences: () => ({ saveReport: enabled }),
+    const context = { articleBlocked, directoryRef:{current:null}, ...fixture.context, getPreviewPreferences: () => ({ saveReport: enabled }),
       articleCreationRef: { current: null }, mediaOperationRef: { current: null }, historyOperationRef: { current: null }, setLoadInspectionRevision() {},
       saveSnapshot: async () => { events.push('save'); fixture.cache.current = { snapshot: fixture.snapshot, report: clean }; return { ok, rendered: ok, current: true, savedSnapshot: fixture.snapshot, result: { article: { parse: { canCopy: true } } } }; },
       compileCurrent: async () => { events.push('compile'); fixture.cache.current = { snapshot: fixture.snapshot, report: clean }; return true; },
@@ -230,7 +231,7 @@ test('every preview mode compiles each successful current save once, including i
     const root = {}, token = { root, articleId: 'draft' };
     const snapshot = { directory: root, articleId: 'draft', documentToken: token, themeValid: true };
     const result = { ok, current, savedSnapshot: snapshot, result: { article: { parse: { canCopy: true } } } };
-    const context = { useCallback: fn => fn, getPreviewPreferences: () => ({ saveOnly: enabled }),
+    const context = { articleBlocked,  useCallback: fn => fn, getPreviewPreferences: () => ({ saveOnly: enabled }),
       mutationQueueRef: { current: { run: fn => fn(), canSave: () => true } }, matchesSnapshot: () => current,
       performSaveSnapshot: async () => { writes++; return result; }, setStatus() {},
       compileCurrent: async () => { renders++; return true; }, captureSavedRender: async () => ({ ok: true }) };
@@ -256,7 +257,7 @@ test('only a current successful-save receipt advances the visible boundary after
 function loadedRenderFixture(fail = false) {
   const root = { name: 'test-library' }, token = { root, articleId: '2026-10/draft' };
   const retained = { id: 'retained-environment' }, restores = [], compiled = [], states = [];
-  const context = {
+  const context = { diskBase:{current:null},
     articleBaselineRef: { current: null }, articleDraftBaseline, useCallback: fn => fn, directoryRef: { current: root }, documentTokenRef: { current: token },
     openDocument: () => token, restoreRenderEnvironment: async (_root, record) => {
       restores.push(record); if (fail) throw new Error('damaged retained manifest');

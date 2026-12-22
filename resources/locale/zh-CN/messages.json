@@ -1,4 +1,14 @@
 {
+  "agent": {
+    "wait": "Agent 编辑中，请稍等",
+    "takeHint": "点击左下角的「Agent 编辑中」，再选择「接回编辑」。",
+    "takeMobile": "点击导航中的「Agent 编辑中」，再选择「接回编辑」。",
+    "draining": "Agent 接手中，请稍等",
+    "reconnecting": "刷新中，已暂停写入",
+    "returning": "正在同步最新内容",
+    "review": "请先核对资料库连接与写入结果。",
+    "blocked": "Agent 正在编辑，当前操作暂不可用。"
+  },
   "runtime": {
     "formatChanged": "资料库格式配置已变化，旧任务已取消。",
     "inspectionBrowserRequired": "实际布局校验需要浏览器。",

@@ -23,13 +23,49 @@
 
 README.md、AGENT-GUIDE.md、THEME.md、FORMAT.md 是资料库操作的持续查阅入口。按实际应用版本选择对应语言的手册；首次读过、旧摘录或会话记忆不免除后续查阅。
 
-- 日常撰写和管理需要操作细节时，先在四件套中检索任务关键词，阅读命中的完整章节及关联约束；信息不足再扩大阅读。
+- 常规任务先查[本机工具](#doc-agent-tools)。无工具或尚需操作细节时，先在四件套中检索任务关键词，阅读命中的完整章节及关联约束；信息不足再扩大阅读。
 - 每次开始或恢复 format 区定制、修改或修缮任务前，全量读取 FORMAT.md，并完整读取本指南对应执行模块及关联文档。
 - 每次开始或恢复编辑器主题、文章主题、片段或起稿模板定制与修缮任务前，全量读取 THEME.md，并完整读取对应教程及验证要求；涉及格式或渲染契约时，同时全量读取 FORMAT.md。
 - 必读内容须在确定技术方案和写入前读完；对象、渲染路线或手册版本变化后，重新核对并读取相关文档。摘要和关键词命中行不替代要求全量阅读的正文。
 - 资料库操作按手册记载的文件契约或应用入口办理，无需额外 CLI。手册无法解答或诊断确有必要时，再定向调查实现，区分已记载契约、实际能力及待确认缺口。
 
 授权、浏览器前置与验证要求沿用对应章节；向人类输出按[面向人类的交互输出](#doc-human-output)执行。
+
+<a name="doc-agent-tools"></a>
+
+### 已有资料库的 MCP 与 CLI
+
+常规任务按同版 MCP → CLI → 本地手册选择。先核对工具版本、`capabilities` 的 `identity`、权限、资料库及格式。结果能覆盖当前步骤时直接继续，缺信息再按章节取用。拒绝、失联、冲突均停受影响写入，禁止改走其他入口强写。定制、修缮和初始化的必读要求仍生效。手册不足时复用已知本地副本。需要下载先说明官方来源、库外完整路径并征得同意，保留仓库目录结构。新会话首次接手时只询问一次是否本地部署，已有选择沿用，等待期间继续已获准的工作。
+
+**启动。** 使用同版项目和 Node.js 22.18 或更高版本。在项目目录运行 `npm ci`、`npm run agent:build`。普通只读工具无需浏览器。`node dist/rainy.mjs --help` 列出参数。将下例路径换成已授权的绝对路径，服务和工具进程使用同一系统用户与状态目录。
+
+```bash
+node dist/rainy.mjs --version
+node dist/rainy.mjs --library "/absolute/library" --json capabilities
+node dist/rainy.mjs --library "/absolute/library" article list --limit 5
+node dist/rainy.mjs help --topic article --section doc-agent-tools --lang zh-CN
+```
+
+**MCP。** 在可信本机宿主登记 stdio 服务。命令为 `node`，参数数组为 `["/absolute/project/dist/rainy.mjs","mcp","--library","/absolute/library","--lang","zh-CN"]`。每个服务只绑定一库。经授权需要写入时在启动参数追加 `--allow-write`，重连并重新检查能力。标准输出保留给协议。用 `rainy://library/capabilities` 和 `rainy://manual/overview` 查询，`help` 的 `topic` 可选 `article`、`format`、`theme`、`overview`、`recovery`，按返回的 `sections` 指定 `section`。工具名下划线对应 CLI 空格，`requestId` 对应 `--request-id`，CLI 每次写命令都要带 `--allow-write`。长正文从标准输入传 `--body -`。
+
+**联动交接。** 运行 `npm run build`，再用 `RAINY_LINK_LIBRARY="/absolute/library" npm start -- --port 3500` 启动本机工作台。打开 `http://127.0.0.1:3500/`，通过浏览器授权同一目录。先确认没有其他未联动的写入者。官网及普通静态页不会自动联动。查阅、检查和预演无需接手。
+
+1. `article_list` 按 `query` 选稿。`article_read` 用返回的 `id`，`start` 从 1 起，`limit` 最多 500。`section` 对应唯一标题，`full` 单独读取含元数据的完整原文。`article_diff` 用 `find` 和 `replace` 预演唯一文本替换。`body` 替换整个正文，切勿传分页结果。
+2. `session_acquire` 可指定 `agent`。只向当前任务保留返回的 `session`，禁止写入正文、日志或回执。各配对页面处理草稿和在途任务后同意，`session_status.phase` 到 `active` 才能提交。联动暂挂自动任务，接回并核对磁盘后按原间隔重新计时。切库保留已授予的原库权限。其他库独立。
+3. `article_create` 传 `session`、唯一 `requestId`、`title`、`body`。`article_update` 传 `session`、`requestId`、`id`、最新 `revision` 和改动，可另传 `metadata` 的 `title`、`description`、`author`、`categories`。有改动先自动建受保护手动版本。`history_checkpoint` 使用相同身份字段独立留版，`history_list` 按 `id` 查阅。逐层读回。`article_check` 属静态检查，`partial` 时见[渲染边界](FORMAT.md#doc-agent-storage)。
+4. 中断先查 `operation_inspect` 和磁盘。若原结果丢失，同号同参才能重试。重放不重复写入或续期，异参拒绝。旧凭证不能发起新写入。`review` 停写，`CONFLICT` 保留两边重读。仅索引失败时另行核权，用新请求号和 `index_repair` 指定 `month`（YYYY-MM）。CLI 退出码 0 为成功，2 为部分、未知或待核对，1 为错误。读取 [分层回执](FORMAT.md#doc-agent-storage) 决定下一步。
+
+**选择接手范围。** 先读 `capabilities.handoff.scopes`。没有声明时遵循旧版显式交还，不得假定自动完成。MCP 传 `scope`，CLI 用 `--scope`。接手只对当前库和当前代次有效，逐笔重核身份与基线。
+
+- `once`（默认）处理一次业务写入。内部保护点、提交和读回合并计一次。无变化也结束。单独建保护点或修索引各算一次。
+- `task` 传有序 `plan`，CLI 用 `--plan` 加 JSON 数组。例如 `[{"requestId":"a1","action":"article_update","target":"2026-12/Note"},{"requestId":"a2","action":"index_repair","target":"2026-12"}]`。共 1–100 步，请求号唯一且未使用。target 是修改或保护时的文章 ID、新建时的标题、修复时的月份。按顺序调用对应工具，无变化计一步，末笔自动交还。越序、越权、换参不得推进。已接单后失败或部分成功停止余项并保留已完成结果。
+- `hold` 仅用户明确要求持续接手且确认本库范围后传 `confirmHold: true`（CLI `--confirm-hold`）。除明确保持外，提前结束、等待用户或最终回复前检查状态，仍有权时用 `session_release` 交还，包括未写入就退出。MCP 关闭尝试交还，CLI 单条命令退出不代表任务结束。
+
+最后一个联动页面正常离开时，`reconnecting` 暂停新写入。仅同一标签刷新、15 秒内通过同一服务、库、读写权限和原授权代次核验才续接。范围、已完成步骤、原期限及最近写入保持不变。等 `session_status` 确认原代次回到 `active`，先核对未决请求，不重放写入。新页面不能替代原页续权。
+
+用户接回优先。联动时各页同意后才写，`returning` 等页面重新读取，只有 `idle` 表示交还完成。同步后自动任务按原间隔重新计时。联动失联 15 秒、无写入 30 分钟、失权或结果未知须停写核对，重连不复活旧权限。状态查询、预演和心跳均不续期。`RAINY_STATE_HOME` 缺省为用户主目录下的 `.rainy-editor`，须在资料库外。
+
+**独立接手。** 确认所有其他写入者已停、草稿已处理，才可用 `session_acquire` 的 `exclusive: true`（CLI `--exclusive`）。工具关闭并核实两项开关，归还后保持关闭。无法确认时只读。无工具路径及独立模式沿用[下述接手规则](#doc-agent-write-handoff)。
 
 <a name="doc-agent-runtime"></a>
 
@@ -61,7 +97,7 @@ README.md、AGENT-GUIDE.md、THEME.md、FORMAT.md 是资料库操作的持续查
 
 ### Agent接手保存与快照
 
-适用于新建／已有库的Agent写入、恢复任务及冷启动接续；只读检阅不改设置。先核实授权、当前库／文章身份、页面中未保存草稿和其他写入者；处理或保留未保存内容，等待已开始的保存／快照结束。无法确认写入状态时先只读核查，不覆盖。
+本节开关规则适用于独立模式及无工具写入。联动按[本机工具](#doc-agent-tools)暂停计时。只读检阅不改设置。先核实授权、当前库／文章身份、页面中未保存草稿和其他写入者；处理或保留未保存内容，等待已开始的保存／快照结束。无法确认写入状态时先只读核查，不覆盖。
 
 1. 接手前在“设置→自动保存”关闭自动保存和历史快照两开关，保存设置并核对实际生效；文章回收站开关不动。保留原间隔、快照上限及其他设置。引导Agent路线的关闭预选不代替此次核对，已有库也执行；新库在初始化后、Agent开始后续写入前核对。
 2. 磁盘值应为settings.json的autoSave.enabled=false、autoSnapshot.enabled=false。外部编辑须按现有结构保留其他字段，并让已打开页面安全重载／重新采用；只改文件不能证明React中的定时器停止。不得为刷新丢弃用户未保存稿；无权限或无法确认页面已停自动任务时暂停冲突写入并报告条件。
@@ -169,6 +205,8 @@ README.md、AGENT-GUIDE.md、THEME.md、FORMAT.md 是资料库操作的持续查
 <a name="doc-browser-gate"></a>
 
 ## 前置检查：可控桌面浏览器
+
+本节适用于工作台安装、初始化和浏览器实操。已有资料库的本机工具按[接入与交还](#doc-agent-tools)执行。只读查询无需浏览器，联动写入仍须在已配对的工作台确认。
 
 **在安装依赖、构建及启动前**，告知并核实使用者能提供可由本会话 Agent 实际控制的外部桌面浏览器，支持 `showDirectoryPicker` 及本地目录读写，并取得对应浏览器控制授权。本流程不以内置浏览器替代；已有有效授权直接沿用。
 

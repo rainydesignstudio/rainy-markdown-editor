@@ -1,3 +1,4 @@
+import {articleBlocked} from '../src/core/browserLink.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -184,7 +185,7 @@ function forkOperation(outcome = 'success') {
   const root = {}, current = { directory: root, articleId: 'original', month: '2026-10', folder: 'original', themeValid: true, documentToken: {}, source: 'Unsaved original draft' };
   const selected = { source: frontMatter.createArticleSource('Historical content', BASIC_THEME.id), theme: BASIC_THEME, themeMatches: true };
   const toasts = [], notices = [], writes = []; let copies = 0, cleanups = 0, finishes = 0, busy = false;
-  const context = {
+  const context = { articleBlocked,
     ...productMessages, useCallback: fn => fn, snapshotFor: () => current, directoryRef: { current: root },
     storedArticles: [{ id: 'original', parse: { diagnostics: [] } }], matchesSnapshot: () => true,
     beginHistoryOperation() { if (busy) return null; busy = true; return Symbol(); }, finishHistoryOperation() { busy = false; finishes++; },
@@ -236,7 +237,7 @@ test('a repeated in-flight Fork does not create a second copy or duplicate feedb
 
 function listForkOperation(outcome = 'success') {
   const root = {}, toasts = [], statuses = [];
-  const context = {
+  const context = { articleBlocked,
     ...productMessages, useCallback: fn => fn, copyTarget: { id: 'original', month: '2026-10', folder: 'original' },
     directoryRef: { current: root }, copyTitle: 'Review Fork', copyMonth: '2026-10', copySourceOverride: null, copyThemeTarget: null, copyFromThemeLibrary: false,
     setCopyTarget() {}, setCopySourceOverride() {}, setCopyThemeTarget() {}, setCopyFromThemeLibrary() {},

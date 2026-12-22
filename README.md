@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4CAF50?style=for-the-badge" alt="MIT License" /></a>
-  <a href="https://github.com/rainydesignstudio/rainy-markdown-editor/tree/v0.4.1.2"><img src="https://img.shields.io/badge/RELEASE-v0.4.1.2-2563EB?style=for-the-badge" alt="Release v0.4.1.2" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20No%20Claude-4CAF50?style=for-the-badge" alt="MITNC-1.0 + No Claude" /></a>
+  <a href="https://github.com/rainydesignstudio/rainy-markdown-editor/tree/v0.4.2.0"><img src="https://img.shields.io/badge/RELEASE-v0.4.2.0-2563EB?style=for-the-badge" alt="Release v0.4.2.0" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js 16" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&amp;logo=react&amp;logoColor=black" alt="React 19" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 6" /></a>
@@ -37,16 +37,22 @@
 手动：
 
 ```sh
-git clone --branch v0.4.1.2 --depth 1 https://github.com/rainydesignstudio/rainy-markdown-editor.git && cd rainy-markdown-editor && npm ci && npm run build && npm start
+git clone --branch v0.4.2.0 --depth 1 https://github.com/rainydesignstudio/rainy-markdown-editor.git && cd rainy-markdown-editor && npm ci && npm run build && npm start
 ```
 
 Agent：
 
-> 请从 https://github.com/rainydesignstudio/rainy-markdown-editor 的 v0.4.1.2 安装 Rainy 文稿台；先读根 README.md、docs/locale/zh-CN/README.md 和 docs/locale/zh-CN/AGENT-GUIDE.md。在安装依赖、构建、启动之前，确认我能提供支持本地目录读写、可由你实际控制的外部桌面浏览器，并取得控制授权；不满足就停在这里说明恢复条件，不用内置浏览器替代。沿用已有有效授权，再确认安装目录、端口后克隆、npm ci、构建并启动。目录选择由我在网页中另行授权；资料库保存重开通过后，让我选择分步教程或直接使用，并给出以后启动的命令。
+> 请从 https://github.com/rainydesignstudio/rainy-markdown-editor 的 v0.4.2.0 安装 Rainy 文稿台；先读根 README.md、docs/locale/zh-CN/README.md 和 docs/locale/zh-CN/AGENT-GUIDE.md。在安装依赖、构建、启动之前，确认我能提供支持本地目录读写、可由你实际控制的外部桌面浏览器，并取得控制授权；不满足就停在这里说明恢复条件，不用内置浏览器替代。沿用已有有效授权，再确认安装目录、端口后克隆、npm ci、构建并启动。目录选择由我在网页中另行授权；资料库保存重开通过后，让我选择分步教程或直接使用，并给出以后启动的命令。
 
 [Agent 持续查阅规则](docs/locale/zh-CN/AGENT-GUIDE.md#doc-manual-use) · [Ongoing manual use](docs/locale/en-US/AGENT-GUIDE.md#doc-manual-use)
 
-已发布 / Released: `0.4.1.2`（package: `0.4.1+patch.2`）。
+本版 / This version · `0.4.2.0` · package `0.4.2`
+
+## Agent 本地工具 · Local Agent tools
+
+已经有资料库时，可以让 Agent 通过本机 MCP 或 CLI 查找文章、预演差异、建立保护点并保存。默认只读。联动写入需要在工作台确认，普通静态站点仍可独立使用。详见[中文接入步骤](docs/locale/zh-CN/AGENT-GUIDE.md#doc-agent-tools)和 [English setup](docs/locale/en-US/AGENT-GUIDE.md#doc-agent-tools)。
+
+To work with an existing library, prefer a compatible local MCP connection, then the CLI, then the matching local manuals. The tools start read-only. The hosted editor does not connect to a local library service.
 
 ## ✨ 功能与特性
 
@@ -113,3 +119,17 @@ Agent：
 确认语言后可提前预载字体，新库按选择装配预制内容；文件问题可展开查看路径与原因。准备、恢复及字体使用见[中文说明](docs/locale/zh-CN/README.md#doc-first-use)／[English](docs/locale/en-US/README.md#doc-first-use)。
 
 回收站、Toast撤销与刷新恢复见[中文说明](docs/locale/zh-CN/README.md#doc-trash-and-resume)／[English](docs/locale/en-US/README.md#doc-trash-and-resume)。
+
+## 许可 · No Claude
+
+Rainy 文稿台欢迎使用 Claude 系列以外的模型，以及 Claude Code 以外的 Agent 宿主。
+
+自 0.4.2.0 起，本项目自有内容采用 [MITNC-1.0 + Rainy Markdown Editor No Claude 补充条款](LICENSE)。禁止直接或间接将受本许可约束的内容用于 Claude 系列模型或 Claude Code，包括通过第三方应用、API、代理服务、模型路由及多 Agent 工作流使用。
+
+0.4.1.2 及此前已发布版本继续适用其原有许可。第三方组件、字体及用户独立创作的文章和素材保留各自的权利归属。具体范围以完整 [LICENSE](LICENSE) 为准。
+
+Rainy Markdown Editor welcomes models outside the Claude family and Agent harnesses other than Claude Code.
+
+Starting with version 0.4.2.0, project-owned materials are licensed under [MITNC-1.0 with the Rainy Markdown Editor No Claude Supplement](LICENSE). Direct or indirect use of covered materials with Claude models or Claude Code is prohibited, including through third-party applications, APIs, proxies, model routers and multi-agent workflows.
+
+Versions released through 0.4.1.2 retain their original licenses. Third-party components, fonts and independently created user content retain their respective rights. See [LICENSE](LICENSE) for the complete terms.

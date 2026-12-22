@@ -16,6 +16,7 @@ import { withActionComponents } from './action-ui-fixture.mjs';
 const instance = createUII18n('zh-CN');
 export function withUILocaleImports(resolve) {
   return withActionComponents(id => {
+    if (id.endsWith('/useAgentAccess')) return {useBlocked:()=>false};
     if (id.endsWith('/PreviewCssDetails')) return { PreviewCssDetails: 'preview-css-details' };
     if (id.endsWith('/OperationFeedback')) return { OperationFeedback: 'operation-feedback' };
     if (id.endsWith('/articleListSorting')) return articleListSorting;
